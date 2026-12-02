@@ -28,7 +28,7 @@ Everything running on the Docker nodes, from `docker ps`, `docker inspect` and `
 | [Dozzle](dozzle.md) | both nodes (global, 2/2) | Swarm · `homelab-dozzle-8apzz5` | `latest` | `dozzle.homelab…`, `dozzle.home…` | — | `dozzle-data` | Log viewer, swarm mode. Login via authentik forward auth |
 | [Docs site](docs-site.md) | `docker-dev-1` | Compose · `homelab-zensical-l9cgdm` | built from repo | `docs.home.capilabs.dev` | — | — | This site. Local only |
 | [Termix](termix.md) | `docker-worker-1` | Swarm · TODO: stack name | `latest` | `ssh.home…` | — | `/mnt/docker-storage/termix` | Web SSH. TODO: confirm deployed (added after this snapshot) |
-| [UpSnap](upsnap.md) | `docker-dev-1` | Compose (host network) · `Upsnap` | 5 | `upsnap.home…` | `192.168.40.10:8090` (host network) | `/mnt/docker-storage/upsnap/data` | Wake-on-LAN for the Proxmox nodes. Routed by Traefik file provider. Local only. Added 2026-11-27 |
+| [UpSnap](upsnap.md) | `docker-dev-1` | Compose (host network) · `Upsnap` | 5 | `upsnap.home…` | `192.168.40.10:8090` (host network) | `/mnt/docker-storage/upsnap/data`, `/mnt/docker-storage/upsnap/ssh` | Wake-on-LAN and SSH shutdown for the Proxmox nodes. Routed by Traefik file provider. Local only. Added 2026-11-27, shutdown 2026-12-02 |
 
 ## tenant-os
 

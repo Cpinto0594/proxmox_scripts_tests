@@ -6,6 +6,31 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-02 — UpSnap: shutdown for the Proxmox nodes
+
+**What:** UpSnap can now shut the Proxmox nodes down over SSH. A dedicated ed25519 key lives in
+`/mnt/docker-storage/upsnap/ssh` on `docker-dev-1` (with a `known_hosts` from `ssh-keyscan`),
+mounted read-only at `/ssh` in the container. On the nodes the key is authorized as
+`restrict,from="192.168.40.10",command="/usr/local/sbin/upsnap-ssh"`. The wrapper script only
+accepts `check` (prints `ok <hostname>`) and `poweroff` (`systemd-run --on-active=3s systemctl
+poweroff`). Each device's shutdown command is
+`ssh -i /ssh/id_ed25519 … root@{{ DEVICE_IP }} poweroff`. The `check` test failed at first with
+`Identity file /ssh/id_ed25519 not accessible`, because the running container didn't have the new
+mount yet. After that was fixed, the setup worked (owner).
+
+**Why:** Shut the nodes down from the same UI that wakes them. The forced-command key avoids
+storing a root password in UpSnap (the wiki's `sshpass` example) and limits the key to a power-off.
+
+**Files:** `dokploy/compose-files/projects/homelab/upsnap/compose.yml`,
+`docs-zensical/docs/services/upsnap.md`, `docs-zensical/docs/services/README.md`,
+`docs-zensical/docs/gotchas.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:** TODOs on [UpSnap → Shutdown](services/upsnap.md#shutdown): which `authorized_keys`
+file is used on the nodes, the shutdown timeout set, whether a real shutdown was tested on each
+node, which guests are HA-managed, and whether to keep the key in Infisical.
+
+---
+
 ## 2026-11-27 — UpSnap added; onboard WoL NICs moved to VLAN 40
 
 **What:** Added [UpSnap](services/upsnap.md), a Wake-on-LAN dashboard, on `docker-dev-1` as a
