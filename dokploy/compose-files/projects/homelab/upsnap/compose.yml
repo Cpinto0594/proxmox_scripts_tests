@@ -36,6 +36,9 @@ services:
 
     volumes:
       - upsnap-data:/app/pb_data
+      # Shutdown: SSH key + known_hosts for the Proxmox nodes (forced command, power-off only).
+      # Create on docker-dev-1 before deploying: /mnt/docker-storage/upsnap/ssh/{id_ed25519,known_hosts}
+      - /mnt/docker-storage/upsnap/ssh:/ssh:ro
 
     healthcheck:
       test: ["CMD-SHELL", "curl -fs http://${UPSNAP_LISTEN}/api/health || exit 1"]
