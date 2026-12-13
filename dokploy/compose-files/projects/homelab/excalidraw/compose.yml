@@ -1,0 +1,51 @@
+# Excalidraw — whiteboard / diagram sketching (static SPA served by nginx)
+# Target: Dokploy Compose app, Compose Type = **Docker Compose** (set at creation, can't be changed later), runs on docker-dev-1.
+#
+# Stateless: drawings are stored in the browser's localStorage (or exported as .excalidraw files),
+# so there are no volumes.
+# Note: the stock image's "Live collaboration" and "Shareable link" buttons talk to excalidraw.com's
+# own servers (oss-collab.excalidraw.com / json.excalidraw.com), not to this instance.
+# No built-in auth — keep it local-only, or put authentik in front before enabling the public route.
+
+services:
+  excalidraw:
+    image: excalidraw/excalidraw:latest # upstream only publishes latest + sha tags; pin a sha-* tag once confirmed
+    container_name: excalidraw
+    restart: unless-stopped
+    networks:
+      - dokploy-network
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.25"
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.services.excalidraw.loadbalancer.server.port=80
+
+      # Local: Technitium -> Traefik directly
+      - traefik.http.routers.excalidraw-local.rule=Host(`${LOCAL_DOMAIN}`)
+      - traefik.http.routers.excalidraw-local.entrypoints=websecure
+      - traefik.http.routers.excalidraw-local.tls.certresolver=cloudflare
+      - traefik.http.routers.excalidraw-local.service=excalidraw
+
+      # Public: Cloudflare Tunnel -> Traefik (TLS terminated at Cloudflare).
+      # Enable only behind authentik (needs an authentik app/provider for this host, same as Dozzle).
+      # - traefik.http.routers.excalidraw-public.rule=Host(`${PUBLIC_DOMAIN}`)
+      # - traefik.http.routers.excalidraw-public.entrypoints=web
+      # - traefik.http.routers.excalidraw-public.service=excalidraw
+      # - traefik.http.routers.excalidraw-public.middlewares=forwarded-https@file,authentik@file
+
+networks:
+  dokploy-network:
+    external: true
