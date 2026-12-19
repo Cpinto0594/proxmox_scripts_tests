@@ -26,8 +26,10 @@ Prompted for when not set (Enter = default shown in brackets):
                       set e.g. TEMPLATE=debian-12-standard_12.7-1_amd64.tar.zst
   ADMIN_PASSWORD      New password for the web console 'admin' user (min. 8 chars,
                       no default)
+  ROOT_PASSWORD       Password for the container's OS 'root' user (min. 8 chars,
+                      no default)
 Without a terminal, CT_HOSTNAME/DNS_SERVER_DOMAIN/TEMPLATE fall back to their
-defaults; ADMIN_PASSWORD must be set.
+defaults; ADMIN_PASSWORD and ROOT_PASSWORD must be set.
 
 Optional (default):
   CTID                Container ID (next free ID in the cluster)
@@ -87,6 +89,7 @@ RECURSION="${RECURSION:-AllowOnlyForPrivateNetworks}"
 ENABLE_BLOCKING="${ENABLE_BLOCKING:-true}"
 BLOCK_LIST_URLS="${BLOCK_LIST_URLS:-}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+ROOT_PASSWORD="${ROOT_PASSWORD:-}"
 RESTORE_BACKUP="${RESTORE_BACKUP:-}"
 FORCE="${FORCE:-0}"
 
@@ -143,6 +146,8 @@ ask() {
 
 [[ -n "$ADMIN_PASSWORD" || $INTERACTIVE -eq 1 ]] \
   || die "ADMIN_PASSWORD must be set when not running interactively"
+[[ -n "$ROOT_PASSWORD" || $INTERACTIVE -eq 1 ]] \
+  || die "ROOT_PASSWORD must be set when not running interactively"
 
 ask CT_HOSTNAME "Container hostname" "$DEFAULT_CT_HOSTNAME"
 [[ "$CT_HOSTNAME" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] \
@@ -154,6 +159,13 @@ if [[ -z "$ADMIN_PASSWORD" ]]; then
   [[ "$ADMIN_PASSWORD" == "$pw2" ]] || die "passwords don't match"
 fi
 [[ ${#ADMIN_PASSWORD} -ge 8 ]] || die "admin password must be at least 8 characters"
+if [[ -z "$ROOT_PASSWORD" ]]; then
+  read -rsp "New container root password: " ROOT_PASSWORD; echo
+  read -rsp "Repeat password: " pw2; echo
+  [[ "$ROOT_PASSWORD" == "$pw2" ]] || die "passwords don't match"
+fi
+[[ ${#ROOT_PASSWORD} -ge 8 ]] || die "root password must be at least 8 characters"
+[[ "$ROOT_PASSWORD" != *$'\n'* ]] || die "root password can't contain a newline"
 
 # ---- template ---------------------------------------------------------------
 log "Refreshing the template list"
@@ -232,6 +244,12 @@ for _ in $(seq 1 30); do
 done
 pct exec "$CTID" -- getent hosts download.technitium.com >/dev/null 2>&1 \
   || die "container ${CTID} can't resolve download.technitium.com - check IP/GATEWAY/VLAN/NAMESERVER"
+
+log "Setting the container root password"
+# Over stdin to chpasswd, not 'pct create --password', so it never shows up in a
+# process list.
+printf 'root:%s\n' "$ROOT_PASSWORD" | pct exec "$CTID" -- chpasswd \
+  || die "setting the root password failed"
 
 # ---- install Technitium -----------------------------------------------------
 log "Updating packages and installing curl, jq, dnsutils"
@@ -312,6 +330,7 @@ Done.
   Container : ${CTID} (${CT_HOSTNAME}) on $(hostname)
   DNS       : ${IP%/*}:53 (udp/tcp)
   Console   : http://${IP%/*}:5380  (user: admin)
+  OS login  : root (pct enter ${CTID}, Proxmox console, or SSH with a key)
 
 Next: see the "After install" section of docs/services/technitium-dns-lxc.md.
 EOF

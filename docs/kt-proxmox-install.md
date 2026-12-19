@@ -55,7 +55,7 @@ network:
         - to: default
           via: 192.168.1.1
       nameservers:
-        addresses: [192.168.10.2]
+        addresses: [192.168.10.2, 192.168.10.3, 192.168.10.4]
 ```
 
 ```bash

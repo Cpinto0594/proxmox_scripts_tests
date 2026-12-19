@@ -38,12 +38,24 @@ Hard-won lessons. Check here before debugging.
 - Load `br_netfilter` on every node, persistently.
 - Pod CIDR must not overlap any LAN/VLAN subnet.
 
+## Raspberry Pi
+
+- **An NVMe HAT that isn't an official HAT+ needs `PCIE_PROBE=1` in the EEPROM config** (`sudo rpi-eeprom-config --edit`), or the Pi 5 won't find the drive to boot from. Seen with the GeeekPi P33 on [`pi-1`](platforms/pi-1.md#nvme-boot). Leave the link at the default PCIe Gen 2.
+- **Never power a Pi with a PoE HAT from USB-C and PoE at the same time.** Pick one.
+- **Editing a Pi's SD/NVMe from Windows with `wsl --mount` failed** because the USB card reader is reported as removable media. Fix network settings from a local console, a Linux machine, or reflash.
+- **Moving a host to another VLAN: the switch port and the host must change together.** `nmcli con up <new profile>` takes the old profile down at once, so the Pi was unreachable until the MikroTik port was moved to VLAN 10 too. Start a rollback timer on the host first, change the switch in Safe Mode, and remember the timer only undoes the host side. See [pi-1 → Network](platforms/pi-1.md#networkmanager-profiles).
+- **Check which switch port the cable is actually in.** On 2026-12-18 the VLAN 10 config on MikroTik `ether7` was correct, but the Pi was plugged into another port. `/interface bridge host print where on-interface=ether7` should show the host's MAC (flag `E`, on the right VID); entries with `L` are the switch's own MAC.
+- **Swapping two hosts' IPs needs a temporary third address**, because neither can take the other's while it's in use. `pi-1` and LXC 108 went `.2` → `.50` → `.4` and `.4` → `.2` on 2026-12-18. Afterwards, `ssh-keygen -R <ip>` on the workstation (the saved host key is the old machine's), and remember a Technitium cluster stores node IPs: run **Edit Node** on a node whose IP changed. See [pi-1 → Changing the IP](platforms/pi-1.md#changing-the-ip).
+- **Raspberry Pi Connect screen sharing needs the desktop image**, a running desktop session (autologin) and the full `rpi-connect` package, not `rpi-connect-lite`.
+
 ## Proxmox / storage / network
 
 - **OptiPlex onboard NIC is 1G only**; USB RTL8156 adapters do a real 2.35 Gbit/s.
 - **Client-side VPN can hijack LAN traffic.** A NAS web UI that looked "unreachable" was actually a VPN on the laptop intercepting the traffic. Check this first.
 - **Bridge names must match across Proxmox nodes for migration.** Guests attach to `vmbr1`; a node installed with a differently named bridge (`pvenode2` initially had `vmbr0`) can't receive them. Use `vmbr1` for the USB-adapter bridge on every node.
 - **`*.home.capilabs.dev` also resolves publicly, to Cloudflare.** A host not using Technitium gets Cloudflare's IPs, and Cloudflare has no certificate for that name, so TLS fails with `SSL alert number 40` / `handshake failure` (seen on the Proxmox OpenID realm pointing at authentik). Point the host's DNS at `192.168.10.2`. Test: `getent hosts authentik.home.capilabs.dev` must return `192.168.40.10`. See [authentik → Proxmox VE login](services/authentik.md#proxmox-ve-login-openid-connect-realm).
+- **Never use a public resolver as a fallback for lab clients.** The MikroTik DHCP used to hand out `192.168.10.2`, `1.1.1.1`: with `.2` down, clients fell back to Cloudflare and every `*.home.capilabs.dev` name broke (see the item above). Give clients only Technitium servers (`.2`, `.3`, `.4`).
+- **Tailscale global nameserver + "Override DNS servers" makes every tailnet device's DNS depend on the lab.** With `.2` as the only global nameserver, all DNS (public names too) on every device failed whenever `.2` was down or the subnet routes were. Use split DNS for `home.capilabs.dev` only, with override off.
 - **HDMI switch EDID** breaks the OptiPlex console — use an EDID emulator.
 - **In `/etc/network/interfaces`, an option line belongs to the stanza above it, whatever its indentation.** A `post-up ethtool -s enx… wol g` placed at the end of the file runs as part of the last `iface` (on the Proxmox hosts, `vmbr1.40`), not the adapter. Put it inside the adapter's own `iface` stanza.
 - **Don't put two host interfaces in the same subnet with a gateway on each.** Seen on `pvemaster1` (2026-11-27) with `vmbr0` (`.100`) and `vmbr1` (`.90`) both on `192.168.1.0/24`: only one default route survives, outbound traffic follows whichever connected route was added first, and both NICs answer ARP for both IPs. Check with `ip route get <peer-ip>`. Use a separate subnet for a second link. A NIC that's only for Wake-on-LAN needs no IP at all.

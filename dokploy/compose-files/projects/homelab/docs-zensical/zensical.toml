@@ -18,6 +18,7 @@ nav = [
     { "Proxmox" = "platforms/proxmox.md" },
     { "Kubernetes" = "platforms/kubernetes.md" },
     { "Dokploy / Swarm" = "platforms/dokploy-swarm.md" },
+    { "Raspberry Pi (pi-1)" = "platforms/pi-1.md" },
     { "Database Clusters" = [
       { "PG Patroni Cluster" = "services/patroni-cluster-guide.md" },
     ] },
@@ -36,6 +37,7 @@ nav = [
       { "Infisical (secrets)" = "services/infisical.md" },
       { "Portainer" = "services/portainer.md" },
       { "Technitium DNS (LXC)" = "services/technitium-dns-lxc.md" },
+      { "Technitium DNS VIP (keepalived)" = "services/technitium-dns-ha.md" },
       { "Termix (web SSH)" = "services/termix.md" },
       { "UpSnap (Wake-on-LAN)" = "services/upsnap.md" },
     ] },

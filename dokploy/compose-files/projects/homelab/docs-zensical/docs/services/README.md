@@ -45,7 +45,7 @@ Everything running on the Docker nodes, from `docker ps`, `docker inspect` and `
 
 | Service | Where | Address | Notes |
 |---|---|---|---|
-| Technitium DNS | LXC 108 on `pvemaster1` | `192.168.10.2` | Native install — [how to build one](technitium-dns-lxc.md) |
+| Technitium DNS | Primary on [`pi-1`](../platforms/pi-1.md) (native); Secondaries LXC 108 on `pvemaster1` and LXC 101 (TODO: node) | `192.168.10.2` (Primary), `.3`, `.4` | Native install — [how to build one](technitium-dns-lxc.md) |
 | PostgreSQL HA (Patroni + etcd + HAProxy + keepalived) | 3 VMs `pg1`–`pg3` on VLAN 40 (TODO: VM IDs / Proxmox hosts) | VIP `192.168.40.120:54321` (primary) | **Main Postgres cluster** — [build guide](patroni-cluster-guide.md). Used by authentik |
 | Headlamp | Kubernetes | MetalLB IP in `192.168.30.210–250` | Remote access via Tailscale (VLAN 30 route) |
 

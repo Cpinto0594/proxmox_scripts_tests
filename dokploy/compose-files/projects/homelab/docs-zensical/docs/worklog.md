@@ -6,6 +6,264 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-18 — DNS clients: every lab client uses all three Technitium servers
+
+**What:** Pointed every lab client at `192.168.10.2`, `192.168.10.3`, `192.168.10.4`:
+
+- **MikroTik DHCP** (VLANs 10–40): was `192.168.10.2`, `1.1.1.1`, gateway. Now `.2`, `.3`, `.4`
+  (`/ip dhcp-server network set [find] dns-server=...`). Recorded that the MikroTik runs DHCP on
+  VLANs 10–40.
+- **Tailscale:** split DNS `home.capilabs.dev` was `.3`, `.4`; global nameserver was `.2` with
+  **Override DNS servers on**. Now split DNS `.2`, `.3`, `.4`, no global nameservers, override off.
+- **Proxmox nodes:** `.2`, `.3`, `1.1.1.1` → `.2`, `.3`, `.4` (`pvesh set /nodes/<node>/dns`).
+- **VMs:** all lab VMs set to the three servers (done by the owner, confirmed 2026-12-18).
+- **Home router (VLAN 1): unchanged on purpose.** The lab is sometimes shut down completely, and
+  the house must keep working, so home devices keep the router's DNS and reach
+  `*.home.capilabs.dev` only through Tailscale split DNS.
+- MikroTik's own resolver (`8.8.8.8`, `1.1.1.1`, `allow-remote-requests: yes`) left as is.
+- The [keepalived VIP](services/technitium-dns-ha.md) is now optional (it would only remove the
+  timeout wait while `.2` is down); page status and client steps updated.
+
+**Why:** with `.2` down, Tailscale devices lost all DNS (global override on `.2` only), and DHCP
+and Proxmox clients fell back to `1.1.1.1`, which answers `*.home.capilabs.dev` with Cloudflare's
+addresses.
+
+**Files:** `docs-zensical/docs/network/README.md`, `docs-zensical/docs/inventory/ip-plan.md`,
+`docs-zensical/docs/services/technitium-dns-ha.md`, `docs-zensical/docs/services/technitium-dns-lxc.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/gotchas.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Failover test: `sudo systemctl stop dns` on `pi-1`, check a VM, a Proxmox node and a
+  Tailscale device, then start it again.
+- [ ] Optional: `allow-remote-requests=no` on the MikroTik resolver once no host uses a
+  `192.168.x.1` resolver.
+
+---
+
+## 2026-12-18 — Planned: keepalived VIP for Technitium DNS
+
+**What:** Wrote [Technitium DNS VIP](services/technitium-dns-ha.md): a VRRP virtual IP
+`192.168.10.10` (ID 53, unicast) shared by `pi-1` (priority 150), LXC 108 (100) and LXC 101 (50).
+Each node checks its own Technitium (`home.capilabs.dev` SOA answered NOERROR) every 2 s and
+drops the VIP after two failures. The page covers install, config, the failover test, pointing
+clients at the VIP, troubleshooting and rollback. Nothing applied yet. `192.168.10.10` didn't
+answer ping on 2026-12-18 and is reserved in the IP plan as planned.
+
+**Why:** with `pi-1` (`.2`) down, Tailscale split DNS (only `.2`) stops resolving
+`*.home.capilabs.dev`, and clients with a backup resolver wait for a timeout on every lookup. The
+servers themselves keep answering; only the clients' single address is the problem.
+
+**Files:** `docs-zensical/docs/services/technitium-dns-ha.md` (new), `docs-zensical/zensical.toml`,
+`docs-zensical/docs/inventory/ip-plan.md`, `docs-zensical/docs/network/README.md`,
+`docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/open-items.md`,
+`docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Quick win now: add `192.168.10.3` to Tailscale split DNS.
+- [ ] Apply the VIP, test failover, then point clients at it. Check keepalived works in the
+  unprivileged LXCs, and whether Technitium needs the VIP as an explicit local end point.
+- [ ] Find out which device runs DHCP per VLAN and where each VM sets its resolvers.
+
+---
+
+## 2026-12-18 — Technitium: `pi-1` is the Primary; LXC 108 on `.3`, LXC 101 on `.4`
+
+**What:** The DNS migration is done. Technitium cluster layout now:
+
+| Role | Server | IP | Console |
+|---|---|---|---|
+| Primary | `pi-1` (Raspberry Pi 5) | `192.168.10.2` | `dns1.home.capilabs.dev` |
+| Secondary | LXC 108 (`pvemaster1`) | `192.168.10.3` | `dns2.home.capilabs.dev` |
+| Secondary | LXC 101 (TODO: node) | `192.168.10.4` | `dns3.home.capilabs.dev` |
+
+Checked from the workstation: all three answer `dig example.com` and serve the console on `:5380`.
+Traefik: routing is by IP and was already `.2` → `.3` → `.4`, so only the comments in
+`technitium-lxc.yml` changed (no URL change). Docs moved from "planned" to "done": the `pi-1`
+"DNS migration (planned)" heading is now "DNS migration" (anchor `#dns-migration`, links updated).
+The script examples now use `192.168.10.8` instead of the taken `.3`.
+
+**Why:** a physical Primary outside the Proxmox cluster keeps DNS and zone edits working when
+Proxmox is down. Keeping the Primary on `.2` meant no client re-pointing.
+
+**Files:** `docs-zensical/docs/inventory/ip-plan.md`, `docs-zensical/docs/README.md`,
+`docs-zensical/docs/network/README.md`, `docs-zensical/docs/platforms/proxmox.md`,
+`docs-zensical/docs/platforms/pi-1.md`, `docs-zensical/docs/services/README.md`,
+`docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/services/authentik.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/worklog.md`,
+`dokploy/traefik/dynamic/technitium-lxc.yml`
+
+**Follow-ups:**
+
+- [ ] LXC 101: node, resources, and whether it's the old `.3` Secondary or a new container from
+  the script (if the script, record its first real run on the Technitium page).
+- [ ] Check every node's Administration → Cluster lists the Primary at `.2` and the Secondaries at
+  `.3` and `.4`.
+- [ ] Note on `pi-1` → DNS migration what was done differently from the plan.
+- [ ] Copy `technitium-lxc.yml` to Traefik on `docker-dev-1` (only comments changed since the last
+  copy, if that one was applied).
+- [ ] Add `192.168.10.4` as a resolver where clients take a third one.
+
+---
+
+## 2026-12-18 — IP swap: `pi-1` is now `192.168.10.2`, LXC 108 (Technitium) is `192.168.10.4`
+
+**What:** Swapped the addresses of `pi-1` and LXC 108 (Technitium cluster Primary). LXC 108 went
+`192.168.10.2` → `192.168.10.50` (temporary) → `192.168.10.4`; `pi-1` went `192.168.10.4` →
+`192.168.10.2` (NetworkManager profile `eth0-vlan10`, with a 5-minute rollback timer). Commands
+are on [pi-1 → Changing the IP](platforms/pi-1.md#changing-the-ip).
+
+**Why:** `192.168.10.2` is the first DNS server everywhere (DHCP, Proxmox nodes, Tailscale split
+DNS, Traefik `dns1`). With the Pi on `.2`, promoting it to Technitium Primary needs no client
+re-pointing, and the first resolver no longer depends on a Proxmox node being up.
+
+**Docs updated:** IP plan, overview diagram, network (Tailscale, DNS), Proxmox VM/LXC table,
+services table, Technitium (Traefik table/diagram/YAML, backup and rebuild commands, current
+cluster), `pi-1` (status, network, new "Changing the IP" section, DNS migration: step 0 done,
+Primary URL for the join is now `.4`, step 6 re-pointing no longer needed), open items, gotchas.
+Traefik file: comments only. The routing is by IP, so `.2` → `.3` → `.4` becomes Pi → Secondary →
+LXC 108 once the Pi is promoted.
+
+**Files:** `docs-zensical/docs/inventory/ip-plan.md`, `docs-zensical/docs/README.md`,
+`docs-zensical/docs/network/README.md`, `docs-zensical/docs/platforms/proxmox.md`,
+`docs-zensical/docs/platforms/pi-1.md`, `docs-zensical/docs/services/README.md`,
+`docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/open-items.md`,
+`docs-zensical/docs/gotchas.md`, `docs-zensical/docs/worklog.md`,
+`dokploy/traefik/dynamic/technitium-lxc.yml`
+
+**Follow-ups:**
+
+- [ ] Confirm LXC 108's cluster node IP was changed to `.4` (Edit Node) and `192.168.10.3` lists
+  the Primary at `.4`.
+- [ ] Install Technitium on `pi-1`. Until then `.2` doesn't answer DNS and clients fall back to
+  `.3`, and `dns.home.capilabs.dev` opens the read-only Secondary. Edit zones via `dns3`.
+- [ ] Record LXC 108's exact `net0` line and whether it needed a reboot.
+- [ ] Reboot test: `pi-1` comes back on `.2`.
+
+---
+
+## 2026-12-18 — Technitium LXC script: required root password; `pi-1` in the Traefik failover
+
+**What:**
+
+- `create-technitium-lxc.sh` now requires `ROOT_PASSWORD`, the container's OS `root` password.
+  It's prompted for (hidden, asked twice, min. 8 chars) or read from the environment, and is
+  required without a terminal. It's set after the container starts with `chpasswd` over stdin,
+  not `pct create --password`, so it never shows up in a process list. Before this, the script
+  set no root password: `root` (the template's only user) could only get in through `pct enter`
+  or an SSH key, and the Proxmox web UI console didn't work. Checked with `bash -n` only.
+  TODO: first real run.
+- New [Logins](services/technitium-dns-lxc.md#logins) section: container `root` vs. Technitium
+  console `admin`, and how to set a root password on containers created before this change.
+- Traefik: `dns.home.capilabs.dev` now fails over Primary (`10.2`) → `dns2` (`10.3`) →
+  `pi-1` (`10.4`), through a nested `technitium-lxc-secondaries` failover service. `dns2` got a
+  health check so the inner failover can skip it. New router `dns3.home.capilabs.dev` →
+  `http://192.168.10.4:5380`.
+
+**Why:** a password-less root left no way in from the Proxmox console and no record of how to
+log in to the container. `pi-1` is being added to the Technitium setup and will become the
+Primary.
+
+**Files:** `scripts/proxmox/create-technitium-lxc.sh`, `dokploy/traefik/dynamic/technitium-lxc.yml`,
+`docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Copy `technitium-lxc.yml` to Traefik's dynamic config dir on `docker-dev-1` and check the
+  dashboard shows the services without errors.
+- [ ] Add a `dns3.home.capilabs.dev` record pointing at Traefik, unless the zone has a wildcard.
+- [ ] Set a root password on LXC 108 and the `dns2` container (`pct enter <CTID>`, then `passwd`)
+  and store them in Infisical.
+- [ ] After `pi-1` is promoted, change the Traefik order. If `pi-1` takes `192.168.10.2` and
+  LXC 108 moves to `.4` (being considered), only the comments and names need to change.
+
+---
+
+## 2026-12-18 — `pi-1` moved to VLAN 10; plan to make it the DNS Primary
+
+**What:** Moved [`pi-1`](platforms/pi-1.md) from VLAN 1 (`192.168.1.89`) to VLAN 10:
+`192.168.10.4/24`, gateway `192.168.10.1`, on MikroTik `ether7` set up as an access port
+(`pvid=10`, `admit-only-untagged-and-priority-tagged`, untagged on VLAN 10, comment
+`pi-1 (Raspberry Pi 5) - access VLAN 10`). On the Pi, a second NetworkManager profile
+`eth0-vlan10` was added. `Wired connection 1` (the VLAN 1 profile) is kept as a fallback. Checked:
+`ether7` is the only PVID 10 port, and the Pi's MAC `98:fe:54:19:79:69` is learned on `ether7`
+with VID 10 and matches `ip link show eth0` on the Pi. SSH to `192.168.10.4` works.
+
+Two lockouts along the way: `nmcli con up eth0-vlan10` was run before the switch port was moved,
+so the Pi dropped off the network until `ether7` was changed. After that, the Pi was still
+unreachable because its cable was in a different MikroTik port. Both are now in
+[gotchas](gotchas.md#raspberry-pi).
+
+Also decided: the Technitium cluster Primary moves from LXC 108 (`192.168.10.2`) to `pi-1`. It joins
+as a Secondary, then gets **Promote To Primary**, then clients are re-pointed. Wrote the plan on
+[pi-1 → DNS migration](platforms/pi-1.md#dns-migration), and how promotion works on
+[Technitium DNS (LXC)](services/technitium-dns-lxc.md#moving-the-primary-role), from Technitium's
+clustering blog post.
+
+**Why:** VLAN 10 is the infra/DNS VLAN and is already on the Tailscale subnet routes, so the Pi
+can serve DNS to every VLAN and the tailnet without extra routes. With the Primary on the Pi, DNS
+and zone edits keep working while the Proxmox cluster is down.
+
+**Files:** `docs-zensical/docs/platforms/pi-1.md`, `docs-zensical/docs/inventory/ip-plan.md`,
+`docs-zensical/docs/inventory/hardware.md`, `docs-zensical/docs/network/README.md`,
+`docs-zensical/docs/README.md`, `docs-zensical/docs/services/technitium-dns-lxc.md`,
+`docs-zensical/docs/gotchas.md`, `docs-zensical/docs/open-items.md`,
+`docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Confirm `eth0-vlan10` autoconnect (priority 10) and `Wired connection 1` autoconnect off; reboot test.
+- [ ] Confirm the Pi reaches the other VLANs and the internet from VLAN 10.
+- [ ] Confirm VLAN 10's untagged list shows `ether7` as a static entry.
+- [ ] Run the [DNS migration](platforms/pi-1.md#dns-migration) (check Technitium arm64/Trixie support first).
+
+---
+
+## 2026-12-18 — SODOLA switch: admin login recorded
+
+**What:** Recorded the SODOLA SL902-SWTGW218AS web UI login (`192.168.1.3`): admin user
+`carlosp`, password is the owner's usual homelab admin password. The password itself isn't in the
+repo.
+
+**Why:** The login wasn't written down anywhere, and the factory defaults don't apply because the
+user was changed.
+
+**Files:** `docs-zensical/docs/inventory/hardware.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:** store the password in Infisical (e.g.
+`infisical:/homelab/network/sodola-admin-password`), still open from the 2026-11-17 entry.
+
+---
+
+## 2026-12-17 — Raspberry Pi 5 management node (`pi-1`) added
+
+**What:** Documented a new device, [`pi-1`](platforms/pi-1.md): a Raspberry Pi 5 (8 GB) on a
+GeeekPi P33 M.2 PoE+ HAT, booting Raspberry Pi OS 13 (Trixie, 64-bit, desktop) from an ADATA
+LEGEND 710 NVMe (`BOOT_ORDER=0xf416`, `PCIE_PROBE=1`), with a ~238 GB microSD at `/mnt/sdcard`
+for backups. Static IP `192.168.1.89` on VLAN 1 (`eth0`, gateway `192.168.1.1`), Raspberry Pi
+Connect signed in, fan curve checked under a short stress test, `get_throttled` = `0x0`. Hardware,
+OS, NVMe boot, network, Connect and cooling were done and checked on the device by the owner; the
+services aren't installed yet. Source: the owner's setup notes
+(`raspberry-pi-5-management-node.md`).
+
+**Why:** An always-on node outside the Proxmox cluster, so DNS (Technitium cluster member),
+remote access (Tailscale subnet router), UPS shutdown (NUT) and monitoring (Uptime Kuma) keep
+working when the cluster is down.
+
+**Files:** `docs-zensical/zensical.toml`, `docs-zensical/docs/platforms/pi-1.md` (new),
+`docs-zensical/docs/inventory/hardware.md`, `docs-zensical/docs/inventory/ip-plan.md`,
+`docs-zensical/docs/README.md`, `docs-zensical/docs/network/README.md`,
+`docs-zensical/docs/gotchas.md`, `docs-zensical/docs/open-items.md`,
+`docs-zensical/docs/worklog.md`
+
+**Follow-ups:** see the `pi-1` item in [open items](open-items.md): soak test, DHCP reservation,
+Technitium (third cluster member or replacement for the LXC Secondary), Tailscale, NUT, Uptime
+Kuma, config backups. TODOs on the page: which case and cooler are installed, MAC and switch
+port, whether it's on the UPS, whether it reaches VLANs 10/30/40 through `192.168.1.1`.
+
+---
+
 ## 2026-12-02 — UpSnap: shutdown for the Proxmox nodes
 
 **What:** UpSnap can now shut the Proxmox nodes down over SSH. A dedicated ed25519 key lives in

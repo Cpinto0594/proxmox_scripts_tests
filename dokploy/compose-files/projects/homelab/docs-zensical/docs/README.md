@@ -20,7 +20,8 @@ flowchart TB
             pve3[pvenode2<br/>HP Pro Mini 400 G9<br/>.1.92]
         end
         subgraph v10[VLAN 10 · 192.168.10.0/24]
-            dns[Technitium DNS<br/>.10.2]
+            pi1[pi-1<br/>Raspberry Pi 5<br/>DNS Primary · .10.2]
+            dns[Technitium Secondaries<br/>LXC 108 .10.3 · LXC 101 .10.4]
         end
         subgraph v20[VLAN 20 · 192.168.20.0/24 · storage]
             nas[UGREEN DXP2800<br/>.20.2 · NFS]
@@ -49,6 +50,7 @@ flowchart TB
 | [platforms/proxmox.md](platforms/proxmox.md) | Cluster, quorum, storage, NICs |
 | [platforms/kubernetes.md](platforms/kubernetes.md) | kubeadm cluster, MetalLB, ingress, Headlamp |
 | [platforms/dokploy-swarm.md](platforms/dokploy-swarm.md) | Swarm nodes + **compose conventions** |
+| [platforms/pi-1.md](platforms/pi-1.md) | Raspberry Pi 5 management node (DNS, Tailscale, NUT, monitoring outside the cluster) |
 | [services/](services/README.md) | Service catalog |
 | [gotchas.md](gotchas.md) | Hard-won lessons — read before debugging |
 | [open-items.md](open-items.md) | Unresolved problems and planned work |

@@ -259,9 +259,11 @@ getent hosts authentik.home.capilabs.dev          # must be 192.168.40.10 (Traef
 curl -fsS https://authentik.home.capilabs.dev/application/o/<application-slug>/.well-known/openid-configuration | head -c 200; echo
 ```
 
-Fix (chosen): pin the name in `/etc/hosts` on every node. Technitium (LXC 108) runs on
-`pvemaster1` itself, so making the nodes' DNS depend on it adds a circular dependency for apt,
-ACME, NTP and so on, just to resolve one name. Traefik is on `docker-dev-1` (`192.168.40.10`):
+Fix (chosen): pin the name in `/etc/hosts` on every node. When this was chosen, the Technitium
+Primary (LXC 108) ran on `pvemaster1` itself, so making the nodes' DNS depend on it added a
+circular dependency for apt, ACME, NTP and so on, just to resolve one name. Since 2026-12-18 the
+Primary (`192.168.10.2`) is [`pi-1`](../platforms/pi-1.md), outside the Proxmox cluster, so that
+reason no longer applies; the `/etc/hosts` pin is still in place. Traefik is on `docker-dev-1` (`192.168.40.10`):
 
 ```bash
 grep -q 'authentik.home.capilabs.dev' /etc/hosts || \

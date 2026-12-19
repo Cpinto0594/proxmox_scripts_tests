@@ -14,6 +14,11 @@ Inter-VLAN routing is on the MikroTik (confirmed working at least between VLAN 1
 On VLAN 1 the MikroTik is not the gateway: it has `192.168.1.2` on `bridge` for management only, and
 the home router at `192.168.1.1` is the gateway.
 
+DHCP: the MikroTik serves VLANs 10, 20, 30 and 40 (`/ip dhcp-server network print`), gateway
+`192.168.<vlan>.1`, DNS `192.168.10.2`, `192.168.10.3`, `192.168.10.4` (since 2026-12-18). VLAN 1
+gets DHCP from the home router, with the router's own DNS on purpose, so the house keeps working
+when the lab is off. See [network → DNS](../network/README.md#dns).
+
 MikroTik addresses, from `/ip address print` (2026-11-17), all static:
 
 | Address | Interface | Comment on the switch |
@@ -54,8 +59,10 @@ All subnets are /24. Pattern: each new node takes the previous node's addresses 
 |---|---|---|
 | MikroTik CRS310-8G+2S+IN | 192.168.1.2 | Core switch/router, management (WebFig/Winbox/SSH). Static, on `bridge`. Also the gateway (`.1`) on VLANs 10–40, see [VLANs](#vlans) |
 | SODOLA SL902-SWTGW218AS | 192.168.1.3 | Managed switch, web UI. TODO: confirm static vs DHCP reservation |
-| Technitium DNS (Primary) | 192.168.10.2 | LXC 108 on `pvemaster1`, `dns1.home.capilabs.dev` |
-| Technitium DNS (Secondary) | 192.168.10.3 | Cluster replica, `dns2.home.capilabs.dev`. Answers DNS and serves the console on :5380 (checked 2026-11-17). TODO: CTID and node |
+| Raspberry Pi 5 `pi-1` | 192.168.10.2 | Management node and Technitium cluster **Primary** (since 2026-12-18), `dns1.home.capilabs.dev`. `eth0` (MAC `98:fe:54:19:79:69`), static on the Pi (NetworkManager profile `eth0-vlan10`), gateway `192.168.10.1`. MikroTik `ether7`, access VLAN 10. Took `.2` from LXC 108 on 2026-12-18 (was `192.168.10.4`, before that `192.168.1.89` on VLAN 1). See [pi-1](../platforms/pi-1.md) |
+| Technitium DNS (Secondary, LXC 108) | 192.168.10.3 | LXC 108 on `pvemaster1`, cluster Secondary, `dns2.home.capilabs.dev`. Was the Primary on `.2` until 2026-12-18, then briefly on `.4` |
+| Technitium DNS (Secondary, LXC 101) | 192.168.10.4 | LXC 101, cluster Secondary, `dns3.home.capilabs.dev` (since 2026-12-18). TODO: node, and whether it's the former `.3` Secondary or a new container from the script |
+| Technitium DNS VIP (keepalived) | 192.168.10.10 | Reserved, **not in use** (optional since clients list all three servers). Would float between `pi-1`, LXC 108 and LXC 101, VRRP ID 53. See [DNS VIP](../services/technitium-dns-ha.md) |
 | DXP2800 (UGOS) | 192.168.20.2 | NFS |
 | GL.iNet Comet X (GL-RM4PE) KVM | 192.168.1.79 | Quad-port IP KVM, `kvm.home.capilabs.dev`. VLAN 1, so not on the Tailscale routes. TODO: confirm static vs DHCP reservation. See [hardware](hardware.md#remote-management-kvm) |
 

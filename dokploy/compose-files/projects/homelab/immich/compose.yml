@@ -1,0 +1,151 @@
+# Immich — self-hosted photo & video library (server + machine learning + Postgres/VectorChord + Valkey)
+# Target: Dokploy Compose app, Compose Type = **Docker Compose** (set at creation, can't be changed later), runs on docker-dev-1.
+# Based on the upstream release compose for v3.4.2:
+#   https://github.com/immich-app/immich/releases/latest/download/docker-compose.yml
+# On upgrades, diff against the new release's compose — Immich changes the DB image/digest between releases.
+#
+# Storage:
+#   - Library (photos/videos)  -> NAS over NFS (UGREEN DXP2800, 192.168.20.2). Export must exist first.
+#   - Postgres                 -> local disk on docker-dev-1. Immich does NOT support the DB on a network share.
+#   - ML model cache           -> local disk (re-downloadable, just avoids re-fetching ~1 GB on restart).
+#
+# Only immich-server is on dokploy-network (Traefik). DB + Valkey sit on an internal-only network.
+
+services:
+  immich-server:
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION}
+    container_name: immich_server
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      DB_HOSTNAME: immich-postgres
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_DATABASE_NAME: ${DB_DATABASE_NAME}
+      REDIS_HOSTNAME: immich-redis
+      IMMICH_MACHINE_LEARNING_URL: http://immich-machine-learning:3003
+    volumes:
+      - immich-library:/data
+      - /etc/localtime:/etc/localtime:ro
+    networks:
+      - immich
+      - immich-internal
+      - dokploy-network
+    depends_on:
+      immich-postgres:
+        condition: service_healthy
+      immich-redis:
+        condition: service_healthy
+    healthcheck:
+      disable: false # image ships its own healthcheck
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=dokploy-network
+      - traefik.http.services.immich.loadbalancer.server.port=2283
+
+      # Local: Technitium -> Traefik directly (LAN + Tailscale). Use this URL in the mobile app.
+      - traefik.http.routers.immich-local.rule=Host(`${LOCAL_DOMAIN}`)
+      - traefik.http.routers.immich-local.entrypoints=websecure
+      - traefik.http.routers.immich-local.tls.certresolver=cloudflare
+      - traefik.http.routers.immich-local.service=immich
+
+      # Public: Cloudflare Tunnel -> Traefik. Off by default:
+      #   - Cloudflare caps request bodies at 100 MB (free plan) -> large video uploads fail via the tunnel.
+      #   - Don't put authentik forward-auth in front: it breaks the mobile app. Use Immich's own login / OIDC.
+      # - traefik.http.routers.immich-public.rule=Host(`${PUBLIC_DOMAIN}`)
+      # - traefik.http.routers.immich-public.entrypoints=web
+      # - traefik.http.routers.immich-public.service=immich
+      # - traefik.http.routers.immich-public.middlewares=forwarded-https@file
+
+  immich-machine-learning:
+    # CPU only. For HW acceleration add a suffix to the tag (-openvino, -cuda, ...) — see
+    # https://docs.immich.app/features/ml-hardware-acceleration
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION}
+    container_name: immich_machine_learning
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      MACHINE_LEARNING_MODEL_REVISION: v2 # from upstream compose
+    volumes:
+      - immich-model-cache:/cache
+    networks:
+      - immich # needs internet to download models on first use
+    healthcheck:
+      disable: false
+    deploy:
+      resources:
+        limits:
+          memory: 3G # CLIP + face models during big imports; idle models unload after 5 min
+
+  immich-redis:
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+    container_name: immich_redis
+    restart: unless-stopped
+    networks:
+      - immich-internal
+    healthcheck:
+      test: redis-cli ping | grep -q PONG || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  immich-postgres:
+    # Immich's own Postgres build with VectorChord — the Patroni cluster can't be used (no extension).
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    container_name: immich_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_DATABASE_NAME}
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+      # DB_STORAGE_TYPE: "HDD" # TODO: uncomment if docker-dev-1's disk is not SSD-backed
+    volumes:
+      - immich-postgres:/var/lib/postgresql/data
+    shm_size: 128mb
+    networks:
+      - immich-internal
+    healthcheck:
+      disable: false
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+volumes:
+  immich-library:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: addr=${NFS_SERVER},nfsvers=4.1,rw,hard,noatime
+      device: ":${NFS_EXPORT}" # export must exist on the NAS and allow docker-dev-1 (192.168.40.10)
+  immich-postgres:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/docker-storage/immich/postgres # create on docker-dev-1 before the first deploy
+  immich-model-cache:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /mnt/docker-storage/immich/model-cache # create on docker-dev-1 before the first deploy
+
+networks:
+  immich:
+    driver: bridge
+  immich-internal:
+    driver: bridge
+    internal: true # DB + Valkey never leave this stack
+  dokploy-network:
+    external: true

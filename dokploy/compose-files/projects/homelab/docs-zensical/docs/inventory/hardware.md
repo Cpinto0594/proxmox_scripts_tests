@@ -7,10 +7,12 @@
 | `pvemaster1` | HP Elite Mini 800 G9 | i7-12700T (12C/20T) | 32 GB DDR5-4800 (2× 16 GB, second module added 2026-11-27) | Proxmox node |
 | `pvenode1` | Dell OptiPlex Micro 7010 | i5-13500T | 32 GB DDR4-3200 | Proxmox node |
 | `pvenode2` | HP Pro Mini 400 G9 | i5-13500T | 2× 16 GB DDR4 (31 GB usable, dmidecode reports 2667 MT/s) | Proxmox node |
+| `pi-1` | Raspberry Pi 5 rev 1.1 | Broadcom BCM2712 (4× Cortex-A76) | 8 GB | Management node outside the cluster (DNS, Tailscale, NUT, Uptime Kuma; planned). See [pi-1](../platforms/pi-1.md) |
 
 - **Hardware swap:** `pvemaster1` is new hardware running the cloned disk of the old `pvemaster1`. The old machine is now `pvenode2`. See the [hardware swap note](ip-plan.md#proxmox-hosts).
 - **RAM:** all three nodes now have 32 GB. `pvemaster1` got its second 16 GB module on 2026-11-27 (it had 16 GB since the hardware swap). TODO: confirm usable RAM and speed on the host (`free -g`, `dmidecode -t memory`). See [capacity and placement](../platforms/proxmox.md#capacity-and-placement).
 - **Long term:** replace the mini PCs with real servers (still evaluating).
+- **`pi-1`:** boots from an ADATA LEGEND 710 NVMe (238.5 GB) on a GeeekPi P33 M.2 PoE+ HAT, plus a ~238 GB microSD for backups. Powered by a CanaKit 45 W USB-C supply (never USB-C and PoE together). Wired `eth0`, `192.168.10.4` (VLAN 10), MAC `98:fe:54:19:79:69`, MikroTik `ether7`. TODO: whether it's on the UPS. Full build: [Raspberry Pi (pi-1)](../platforms/pi-1.md).
 
 ### Network interfaces
 
@@ -43,7 +45,7 @@ One row per NIC. USB adapter MACs are taken from their `enx<mac>` interface name
 | Device | Details |
 |---|---|
 | MikroTik CRS310-8G+2S+IN | Core switch/router, VLANs + inter-VLAN routing. Management IP `192.168.1.2` (VLAN 1). Replaced a defective TRENDnet TEG-3102WS. Admin password: TODO store in Infisical (e.g. `infisical:/homelab/network/mikrotik-admin-password`). |
-| SODOLA SL902-SWTGW218AS | Managed switch, web UI at `192.168.1.3` (VLAN 1). TODO: confirm port layout (believed 8× 2.5G RJ45 + 1× 10G SFP+), its role, and what's on ports 4–7. VLANs: ports 1–3 access VLAN 40, port 8 trunk (VLAN 1 native, 40 tagged), the rest access VLAN 1 (2026-11-27). Uplink: SODOLA port 8 ↔ MikroTik `ether8`. Ports 1–3: the Proxmox hosts' onboard 1G NICs, see [SODOLA port map](#sodola-port-map). Admin password: TODO store in Infisical (e.g. `infisical:/homelab/network/sodola-admin-password`). |
+| SODOLA SL902-SWTGW218AS | Managed switch, web UI at `192.168.1.3` (VLAN 1). TODO: confirm port layout (believed 8× 2.5G RJ45 + 1× 10G SFP+), its role, and what's on ports 4–7. VLANs: ports 1–3 access VLAN 40, port 8 trunk (VLAN 1 native, 40 tagged), the rest access VLAN 1 (2026-11-27). Uplink: SODOLA port 8 ↔ MikroTik `ether8`. Ports 1–3: the Proxmox hosts' onboard 1G NICs, see [SODOLA port map](#sodola-port-map). Web UI login: user `carlosp`, password is the owner's usual homelab admin password (not written here). TODO: store it in Infisical (e.g. `infisical:/homelab/network/sodola-admin-password`). |
 | Cabling | Cat5e — confirmed sufficient for 2.5G |
 | Workstation | Realtek 2.5GbE NIC |
 
@@ -73,7 +75,7 @@ VLAN 1 (`192.168.1.0/24`) isn't advertised on Tailscale (see [subnet routes](ip-
 
 | Device | Details |
 |---|---|
-| Forza BT-601 UPS | 600 VA, manual shutdown. Est. ~15–25 min at 60–120 W load. TODO: automated shutdown (NUT?) |
+| Forza BT-601 UPS | 600 VA, manual shutdown. Est. ~15–25 min at 60–120 W load. TODO: automated shutdown, planned with NUT on [`pi-1`](../platforms/pi-1.md) (check the UPS has a USB data port NUT supports) |
 
 Utility: Air-e, ~900 COP/kWh. Full stack estimated at ~60 kWh/month.
 
@@ -93,7 +95,8 @@ Source: `/interface bridge port print` and `/interface bridge vlan print` (check
 | ether3 | `pvenode1` (Dell OptiPlex), trunk | 1 | 1 | 10, 20, 30, 40 | Up |
 | ether4 | `pvenode2` (HP Pro Mini), trunk | 1 | 1 | 10, 20, 30, 40 | Up |
 | ether5 | UGREEN DXP2800 NAS, access | 20 | 20 | — | Up |
-| ether6–7 | Unused (defconf) | 1 | — | — | Down |
+| ether6 | Unused (defconf) | 1 | — | — | Down |
+| ether7 | [`pi-1`](../platforms/pi-1.md) (Raspberry Pi 5), access (2026-12-18). Comment `pi-1 (Raspberry Pi 5) - access VLAN 10` | 10 | 10 | — | Up |
 | ether8 | Uplink to SODOLA port 8, trunk (2026-11-27). VLAN 40 tagged for [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) | 1 | 1 | 40 | Up |
 | sfp-sfpplus1–2 | Unused (defconf) | 1 | — | — | Down |
 
@@ -108,6 +111,16 @@ The bridge itself is tagged on VLANs 10, 20, 30, and 40, so the switch has an L3
 /interface bridge vlan set [find vlan-ids=30] tagged=bridge,ether2,ether3,ether4
 /interface bridge vlan set [find vlan-ids=40] tagged=bridge,ether2,ether3,ether4,ether8   # ether8 added 2026-11-27 (SODOLA uplink, WoL)
 ```
+
+`ether7` (2026-12-18) is an access port on VLAN 10 for [`pi-1`](../platforms/pi-1.md#switch-port-mikrotik-ether7):
+
+```
+/interface bridge port set [find interface=ether7] pvid=10 frame-types=admit-only-untagged-and-priority-tagged
+/interface bridge vlan set [find vlan-ids=10] untagged=ether7
+/interface ethernet set ether7 comment="pi-1 (Raspberry Pi 5) - access VLAN 10"
+```
+
+Checked 2026-12-18: `/interface bridge port print where pvid=10` lists only `ether7`, and the Pi's MAC is learned on `ether7` with VID 10. TODO: confirm VLAN 10's untagged list in `/interface bridge vlan print` shows `ether7` as a static entry (not only dynamic).
 
 The port comments on the switch match the current devices: `ether2` was relabelled `pvemaster1 (HP Elite Mini 800 G9) - trunk` on 2026-10-27, after the hardware swap.
 
