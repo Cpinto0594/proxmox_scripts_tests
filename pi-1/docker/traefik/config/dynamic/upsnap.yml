@@ -1,0 +1,24 @@
+# Traefik dynamic config for UpSnap (Wake-on-LAN), on pi-1.
+# Lives in the Pi's Traefik file-provider dir: ~/docker/traefik/config/dynamic/upsnap.yml (reloads on save)
+#
+# UpSnap runs with network_mode: host, so it isn't on the `proxy` network and labels can't reach it.
+# Route to the host address instead. The URL must match UPSNAP_LISTEN in pi-1/docker/upsnap/.env.
+#
+#   upsnap.home.capilabs.dev -> 192.168.10.2:8090 (LAN / Tailscale only)
+#
+# Technitium A record: upsnap.home.capilabs.dev -> 192.168.10.2 (pi-1's Traefik).
+# Not published through the Cloudflare Tunnel: Tailscale already covers remote access.
+http:
+  routers:
+    upsnap-local:
+      rule: "Host(`upsnap.home.capilabs.dev`)"
+      entrypoints: [websecure]
+      tls:
+        certResolver: cloudflare
+      service: upsnap
+
+  services:
+    upsnap:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.10.2:8090"

@@ -97,7 +97,7 @@ Source: `/interface bridge port print` and `/interface bridge vlan print` (check
 | ether5 | UGREEN DXP2800 NAS, access | 20 | 20 | — | Up |
 | ether6 | Unused (defconf) | 1 | — | — | Down |
 | ether7 | [`pi-1`](../platforms/pi-1.md) (Raspberry Pi 5), access (2026-12-18). Comment `pi-1 (Raspberry Pi 5) - access VLAN 10` | 10 | 10 | — | Up |
-| ether8 | Uplink to SODOLA port 8, trunk (2026-11-27). VLAN 40 tagged for [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) | 1 | 1 | 40 | Up |
+| ether8 | Uplink to SODOLA port 8, trunk (2026-11-27). VLAN 10 tagged for [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) since 2026-12-19; VLAN 40 from the earlier setup | 1 | 1 | 10, 40 | Up |
 | sfp-sfpplus1–2 | Unused (defconf) | 1 | — | — | Down |
 
 The bridge itself is tagged on VLANs 10, 20, 30, and 40, so the switch has an L3 interface on each: `vlan-10`–`vlan-40` with `192.168.10.1`–`192.168.40.1`, the gateways for those VLANs. Management is `192.168.1.2` on `bridge` (VLAN 1). Full list in the [IP plan](ip-plan.md#vlans).
@@ -106,7 +106,7 @@ The bridge itself is tagged on VLANs 10, 20, 30, and 40, so the switch has an L3
 
 ```
 /interface bridge vlan set [find vlan-ids=1]  untagged=bridge,ether1,ether2,ether3,ether4
-/interface bridge vlan set [find vlan-ids=10] tagged=bridge,ether2,ether3,ether4
+/interface bridge vlan set [find vlan-ids=10] tagged=bridge,ether2,ether3,ether4,ether8         # ether8 added 2026-12-19 (WoL from pi-1)
 /interface bridge vlan set [find vlan-ids=20] tagged=bridge,ether2,ether3,ether4
 /interface bridge vlan set [find vlan-ids=30] tagged=bridge,ether2,ether3,ether4
 /interface bridge vlan set [find vlan-ids=40] tagged=bridge,ether2,ether3,ether4,ether8   # ether8 added 2026-11-27 (SODOLA uplink, WoL)
@@ -126,16 +126,16 @@ The port comments on the switch match the current devices: `ether2` was relabell
 
 ## SODOLA port map
 
-SODOLA SL902-SWTGW218AS (`192.168.1.3`). Source: the owner and the switch's VLAN page (web UI: Port vlan type / Access VLAN / Native VLAN / Trunk vlan), 2026-11-27.
+SODOLA SL902-SWTGW218AS (`192.168.1.3`). Source: the owner and the switch's VLAN page (web UI: Port vlan type / Access VLAN / Native VLAN / Trunk vlan), 2026-11-27. Ports 1–3 and 8 changed 2026-12-19 for UpSnap on `pi-1`. TODO: confirm on the switch.
 
 | Port | Device | MAC | VLANs | Purpose |
 |---|---|---|---|---|
-| 1 | `pvemaster1` onboard `eno1` | `7c:57:58:5d:a2:e4` | Access, VLAN 40 | [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) |
-| 2 | `pvenode1` onboard `nic0` | `20:88:10:97:b9:44` | Access, VLAN 40 | [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) |
-| 3 | `pvenode2` onboard `nic0` | `30:13:8b:81:e4:a8` | Access, VLAN 40 | [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) |
+| 1 | `pvemaster1` onboard `eno1` | `7c:57:58:5d:a2:e4` | Access, VLAN 10 (was 40) | [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) |
+| 2 | `pvenode1` onboard `nic0` | `20:88:10:97:b9:44` | Access, VLAN 10 (was 40) | [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) |
+| 3 | `pvenode2` onboard `nic0` | `30:13:8b:81:e4:a8` | Access, VLAN 10 (was 40) | [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) |
 | 4–7, 9 | TODO | — | Access, VLAN 1 | — |
-| 8 | Uplink to MikroTik `ether8` | — | Trunk: native VLAN 1, trunk VLANs 1, 40 | Uplink |
+| 8 | Uplink to MikroTik `ether8` | — | Trunk: native VLAN 1, trunk VLANs 1, 10, 40 | Uplink |
 
-Ports 1–3 are on VLAN 40 so [UpSnap](../services/upsnap.md) (VLAN 40) can reach the onboard NICs with a broadcast; port 8 keeps VLAN 1 untagged for the switch's own management address. See [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics).
+Ports 1–3 are on VLAN 10 so [UpSnap](../services/upsnap.md) (on `pi-1`, VLAN 10) can reach the onboard NICs with a broadcast; port 8 keeps VLAN 1 untagged for the switch's own management address. See [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics).
 
 For the onboard NICs to be usable for failback or the [active-backup bond](../network/usb-2.5g-adapters.md#future-enhancement-active-backup-bond), ports 1–3 would have to become trunks (VLAN 1 untagged, 10–40 tagged), and port 8 and MikroTik `ether8` would need VLANs 10, 20, 30 added.

@@ -139,6 +139,7 @@ Container image - number or name [debian-12-standard_12.7-1_amd64.tar.zst]:
 | `NAMESERVER` | `1.1.1.1` | The container's **own** resolver (not itself, so installs/updates work even if Technitium is down) |
 | `SEARCHDOMAIN` / `TIMEZONE` | `home.capilabs.dev` / `America/Bogota` | |
 | `SSH_KEY_FILE` | none | Public key(s) for `root` |
+| `ROOT_SSH_PASSWORD` | `1` | `1` lets `root` log in over SSH with `ROOT_PASSWORD` (`PermitRootLogin yes` in `/etc/ssh/sshd_config.d/10-root-password-login.conf`). `0` keeps the template default: keys only |
 | `TAGS` | `dns;infra` | Proxmox tags |
 | `DNS_SERVER_DOMAIN` | prompted, `dns2.home.capilabs.dev` | Technitium's own FQDN. Use a different one per server |
 | `FORWARDERS` / `FORWARDER_PROTOCOL` | `1.1.1.1,8.8.8.8` / `Udp` | |
@@ -188,12 +189,29 @@ pct enter <CTID>
 
 The Proxmox web UI **Console** tab logs in as `root` with `ROOT_PASSWORD`.
 
-SSH works only if the script was run with `SSH_KEY_FILE`. The template's sshd
-lets `root` in with a key, not a password:
+SSH as `root` works with `ROOT_PASSWORD` (the script's default, `ROOT_SSH_PASSWORD=1`, since
+2026-12-19), or with a key if the script was run with `SSH_KEY_FILE`:
 
 ```bash
 ssh root@<ip>
 ```
+
+Containers created before 2026-12-19 (LXC 101, LXC 108) keep the template default,
+`PermitRootLogin prohibit-password`: `root` gets `Permission denied` with the right password.
+Enable password login on the Proxmox node that hosts the container:
+
+```bash
+pct exec <CTID> -- bash -c 'printf "PermitRootLogin yes\nPasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/10-root-password-login.conf && sshd -t && systemctl restart ssh'
+```
+
+Or add a key instead (from the workstation, through the node):
+
+```bash
+cat ~/.ssh/id_rsa.pub | ssh root@<node> "pct exec <CTID> -- bash -c 'mkdir -p /root/.ssh && chmod 700 /root/.ssh && cat >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys'"
+```
+
+After an IP change, clear the old host key on the workstation first:
+`ssh-keygen -R <ip>` (see [gotchas](../gotchas.md#raspberry-pi)).
 
 Containers created before the script asked for `ROOT_PASSWORD` (2026-12-18) have
 no root password. Set one inside `pct enter`:
@@ -210,22 +228,39 @@ Store it in Infisical, e.g. `infisical:/homelab/technitium/lxc-root-password`
 The consoles are published through Dokploy's Traefik on `docker-dev-1`, on the
 `websecure` entrypoint with certificates from the `cloudflare` resolver. The config
 is a Traefik **dynamic file**; the repo copy is
-`dokploy/traefik/dynamic/technitium-lxc.yml`.
+`dokploy/traefik/dynamic/technitium.yml` (named `technitium-lxc.yml` until 2026-12-19,
+when the Primary was no longer an LXC).
+
+Install it on `docker-dev-1`, and remove the old file in the same step: both files define
+routers for the same hostnames, and Traefik would pick one at random while both exist.
+
+```bash
+scp dokploy/traefik/dynamic/technitium.yml docker-dev-1:/tmp/
+ssh -t docker-dev-1 'sudo install -m 0644 /tmp/technitium.yml /etc/dokploy/traefik/dynamic/technitium.yml \
+  && sudo rm -f /etc/dokploy/traefik/dynamic/technitium-lxc.yml && rm /tmp/technitium.yml \
+  && ls /etc/dokploy/traefik/dynamic/'
+```
+
+Traefik reloads the folder on its own. Check `docker logs --since 2m dokploy-traefik` for
+errors, and the dashboard for the `technitium@file` failover service.
+
+Since 2026-12-19 this file routes only the two **Secondaries** (the LXCs). The Primary
+(`dns1`, [`pi-1`](../platforms/pi-1.md), `192.168.10.2`) was removed from it. TODO: record where
+`dns1.home.capilabs.dev` is served now (for example `pi-1`'s own Traefik) and point its
+Technitium record there.
 
 | Name | Goes to | Use it for |
 |---|---|---|
-| `dns.home.capilabs.dev` | `dns1`; `dns2` while `dns1` is down; `dns3` if `dns2` is down too | Everyday use |
-| `dns1.home.capilabs.dev` | `http://192.168.10.2:5380` — [`pi-1`](../platforms/pi-1.md) (Raspberry Pi), cluster **Primary** | Reaching the Primary specifically |
-| `dns2.home.capilabs.dev` | `http://192.168.10.3:5380` — LXC 108, cluster **Secondary** | Checking a replica |
-| `dns3.home.capilabs.dev` | `http://192.168.10.4:5380` — LXC 101, cluster **Secondary** | Checking a replica |
+| `dns.home.capilabs.dev` | `dns2`; `dns3` while `dns2` is down | Viewing zones, logs and stats |
+| `dns2.home.capilabs.dev` | `http://192.168.10.3:5380` — LXC 108, cluster **Secondary** | Checking that replica |
+| `dns3.home.capilabs.dev` | `http://192.168.10.4:5380` — LXC 101, cluster **Secondary** | Checking that replica |
 
 ```mermaid
 flowchart LR
-    b[Browser] --> t[Traefik<br/>dns.home.capilabs.dev]
-    t -- Primary healthy --> p[dns1 · Primary<br/>pi-1 · 192.168.10.2<br/>read/write]
-    t -. Primary down .-> s[dns2 · Secondary<br/>LXC 108 · 192.168.10.3<br/>read-only zones]
-    t -. Primary and dns2 down .-> l[dns3 · Secondary<br/>LXC 101 · 192.168.10.4<br/>read-only zones]
-    p == cluster sync ==> s
+    b[Browser] --> t[Traefik on docker-dev-1<br/>dns.home.capilabs.dev]
+    t -- dns2 healthy --> s[dns2 · Secondary<br/>LXC 108 · 192.168.10.3<br/>read-only zones]
+    t -. dns2 down .-> l[dns3 · Secondary<br/>LXC 101 · 192.168.10.4<br/>read-only zones]
+    p[dns1 · Primary<br/>pi-1 · 192.168.10.2<br/>not in this file] == cluster sync ==> s
     p == cluster sync ==> l
 ```
 
@@ -234,23 +269,11 @@ The shared service is a **failover**, not a round-robin load balancer:
 ```yaml
 http:
   services:
-    technitium-lxc:
+    technitium:
       failover:
-        service: technitium-lxc-1               # Primary: pi-1 (10.2)
-        fallback: technitium-lxc-secondaries
-    technitium-lxc-secondaries:
-      failover:
-        service: technitium-lxc-2               # Secondary: LXC 108 (10.3)
-        fallback: technitium-lxc-3              # Secondary: LXC 101 (10.4)
-    technitium-lxc-1:
-      loadBalancer:
-        healthCheck:
-          path: /
-          interval: 10s
-          timeout: 3s
-        servers:
-          - url: "http://192.168.10.2:5380"
-    technitium-lxc-2:
+        service: technitium-dns2               # Secondary: LXC 108 (10.3)
+        fallback: technitium-dns3              # Secondary: LXC 101 (10.4)
+    technitium-dns2:
       loadBalancer:
         healthCheck:
           path: /
@@ -258,27 +281,22 @@ http:
           timeout: 3s
         servers:
           - url: "http://192.168.10.3:5380"
-    technitium-lxc-3:
+    technitium-dns3:
       loadBalancer:
         servers:
           - url: "http://192.168.10.4:5380"
 ```
 
-- **Why not load-balance:** `dns2` and `dns3` are cluster **Secondaries** — replicas that
-  can't edit zones. Round-robin (even with a sticky cookie) would land some sessions
-  on it, where zone edits fail.
-- **Health checks** (`GET /` every 10 s, on the Primary and on `dns2`): they let each
-  failover notice its main server is down. Without one on `technitium-lxc-1` the
-  outer failover never switches; without one on `technitium-lxc-2` the inner one never
-  moves on to `dns3`.
-- **The failover is by IP**, so moving the Primary to `pi-1` on `.2` (2026-12-18) needed
-  no routing change, only new comments.
-- **During a failover** you log in again (sessions are per server) and can view
-  zones and logs, but not edit zones until the Primary is back.
+- **Zones are read-only through every name here.** Both targets are Secondaries, so make
+  zone changes on the Primary's console (`http://192.168.10.2:5380`).
+- **Why failover, not load-balance:** a session stays on one server. Technitium sessions
+  are per server, so round-robin would log you out on every switch.
+- **Health check** (`GET /` every 10 s, on `dns2`): it lets the failover notice `dns2` is
+  down and move to `dns3`. Without it the failover never switches.
+- **During a failover** you log in again (sessions are per server).
 - Needs Traefik v2.6+ (Dokploy ships v3). `failover` works only in the **file**
-  provider, which is what this is. TODO: confirm with `traefik version` on
-  `docker-dev-1`, and check the Traefik dashboard shows the service without errors
-  after applying.
+  provider, which is what this is. TODO: check the Traefik dashboard shows the service
+  without errors after applying.
 
 This covers only the **web console**. DNS queries (port 53) don't go through
 Traefik (for DNS failover see [network → DNS](../network/README.md#dns) and the optional [Technitium DNS VIP](technitium-dns-ha.md)); clients get redundancy by having several server IPs as DNS servers (DHCP,
@@ -286,7 +304,8 @@ Tailscale split DNS), and every server answers queries.
 
 The names must resolve to Traefik. If `home.capilabs.dev` has a wildcard
 (`*.home.capilabs.dev` → Traefik) nothing else is needed; otherwise add A records for
-`dns1`, `dns2` and `dns3`. TODO: confirm whether the zone uses a wildcard.
+`dns`, `dns2` and `dns3` pointing at `docker-dev-1` (`192.168.40.10`). TODO: confirm whether the
+zone uses a wildcard.
 
 Test the failover from the LAN:
 
@@ -294,16 +313,16 @@ Test the failover from the LAN:
 curl -sI https://dns.home.capilabs.dev | head -1
 ```
 
-On `pi-1` (only in a maintenance window, the Primary goes down):
+On the Proxmox node hosting LXC 108 (only in a maintenance window):
 
 ```bash
-sudo systemctl stop dns
+pct exec 108 -- systemctl stop dns
 ```
 
-Within ~10 s `dns.home.capilabs.dev` should show `dns2`'s console. Then:
+Within ~10 s `dns.home.capilabs.dev` should show `dns3`'s console. Then:
 
 ```bash
-sudo systemctl start dns
+pct exec 108 -- systemctl start dns
 ```
 
 ## Migrating / rebuilding a server

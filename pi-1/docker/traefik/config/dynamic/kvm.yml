@@ -1,0 +1,19 @@
+http:
+  routers:
+    kvm-local:
+      rule: "Host(`kvm.home.capilabs.dev`)"
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+      service: kvm
+
+  services:
+    kvm:
+      loadBalancer:
+        serversTransport: kvm-insecure
+        servers:
+          - url: "https://192.168.1.79"
+
+  serversTransports:
+    kvm-insecure:
+      insecureSkipVerify: true   # the KVM's own certificate is self-signed

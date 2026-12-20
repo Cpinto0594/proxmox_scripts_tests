@@ -1,0 +1,58 @@
+# UpSnap — Wake-on-LAN dashboard (PocketBase backend, own login)
+# Target: pi-1 (Raspberry Pi 5, 192.168.10.2), plain Docker Compose in ~/docker/upsnap/ (not Dokploy).
+# Moved off docker-dev-1 so it keeps running, and can wake pvemaster1, while the Proxmox cluster is down.
+#
+# Host networking: magic packets are L2 broadcasts and the ping/scan uses raw ICMP + nmap, so UpSnap
+# needs the host's network stack. The Proxmox onboard NICs (Wake-on-LAN only) are on VLAN 10, the
+# Pi's own VLAN (SODOLA ports 1-3 access VLAN 10), so the broadcast 192.168.10.255 reaches them.
+# In UpSnap the devices use the nodes' VLAN 10 IPs (192.168.10.5-.7).
+#
+# Traefik: a host-network container isn't on the `proxy` network, so labels can't route to it.
+# The route is a file instead: pi-1/docker/traefik/config/dynamic/upsnap.yml
+# (copy to ~/docker/traefik/config/dynamic/ on pi-1).
+#
+# Shutdown over SSH comes from 192.168.10.2: the `from=` in the Proxmox nodes' authorized_keys
+# must allow it.
+
+services:
+  upsnap:
+    image: ghcr.io/seriousm4x/upsnap:5 # pin an exact 5.x tag once you've confirmed it works
+    container_name: upsnap
+    restart: unless-stopped
+    network_mode: host
+
+    # Bind to the VLAN 10 address only (not 0.0.0.0). Traefik reaches it at the same address,
+    # see pi-1/docker/traefik/config/dynamic/upsnap.yml.
+    entrypoint: ["./upsnap", "serve", "--http", "${UPSNAP_LISTEN}"]
+
+    environment:
+      TZ: ${TZ}                                   # cron schedules use the container timezone
+      UPSNAP_INTERVAL: ${UPSNAP_INTERVAL}         # how often devices are pinged (6-field cron, seconds first)
+      UPSNAP_SCAN_RANGE: ${UPSNAP_SCAN_RANGE}     # network scan / device discovery
+      UPSNAP_SCAN_TIMEOUT: 500ms
+      UPSNAP_PING_PRIVILEGED: "true"
+      UPSNAP_WEBSITE_TITLE: ${UPSNAP_WEBSITE_TITLE}
+
+    # Name resolution during network scans -> Technitium (pi-1 itself, then LXC 108, LXC 101)
+    dns:
+      - 192.168.10.2
+      - 192.168.10.3
+      - 192.168.10.4
+
+    volumes:
+      - ./data:/app/pb_data   # PocketBase, copied from docker-dev-1:/mnt/docker-storage/upsnap/data
+      # Shutdown: SSH key + known_hosts for the Proxmox nodes' VLAN 10 IPs (forced command, power-off only).
+      - ./ssh:/ssh:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://${UPSNAP_LISTEN}/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"

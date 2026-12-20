@@ -1,0 +1,8 @@
+http:
+  routers:
+    dashboard:
+      rule: "Host(`traefik-pi.home.capilabs.dev`)"
+      entryPoints: [websecure]
+      tls:
+        certResolver: cloudflare
+      service: api@internal

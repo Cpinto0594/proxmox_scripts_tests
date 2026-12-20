@@ -1,0 +1,53 @@
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+api:
+  dashboard: true
+  insecure: true            # dashboard on :8080 (LAN only)
+
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+    http3:
+      advertisedPort: 443
+    http:
+      tls:
+        certResolver: cloudflare
+
+providers:
+  docker:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
+    network: proxy
+    watch: true
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: cpinto0594@gmail.com
+      storage: /certs/acme.json
+      httpChallenge:
+        entryPoint: web
+  cloudflare:               # same name as on docker-dev-1
+    acme:
+      storage: /certs/acme.json
+      dnsChallenge:
+        provider: cloudflare
+        resolvers:          # public DNS: Technitium answers home.capilabs.dev locally
+          - "1.1.1.1:53"
+          - "8.8.8.8:53"
+        delayBeforeCheck: 5s
+        disablePropagationCheck: true
+
+log:
+  level: INFO
+  filePath: /var/log/traefik/traefik.log
+
+accessLog:
+  filePath: /var/log/traefik/access.log

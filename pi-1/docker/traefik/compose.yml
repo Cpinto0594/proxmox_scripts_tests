@@ -1,0 +1,23 @@
+services:
+  traefik:
+    image: traefik:v3.6.25          # same version as dokploy-traefik on docker-dev-1
+    container_name: traefik
+    restart: unless-stopped
+    env_file: .env                  # CF_DNS_API_TOKEN for the cloudflare certresolver
+    ports:
+      - "80:80"
+      - "443:443/tcp"
+      - "443:443/udp"               # HTTP/3
+      - "8080:8080"                 # dashboard, LAN only
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./config/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./config/dynamic:/etc/traefik/dynamic:ro
+      - ./certs:/certs
+      - ./logs:/var/log/traefik
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true

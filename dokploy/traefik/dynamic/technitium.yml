@@ -1,0 +1,79 @@
+
+# Traefik dynamic config for the Technitium DNS web consoles.
+# The same file is installed on BOTH Traefiks; edit it here and copy it to both:
+#   pi-1         ~/docker/traefik/config/dynamic/technitium.yml   (active)
+#   docker-dev-1 /etc/dokploy/traefik/dynamic/technitium.yml       (standby)
+# The Technitium A records for dns, dns1, dns2, dns3.home.capilabs.dev decide which one gets
+# traffic: 192.168.10.2 (pi-1). Switch to docker-dev-1 by repointing them to 192.168.40.10.
+# Never give a name both IPs: browsers can hang on the dead one.
+#
+#   dns.home.capilabs.dev   -> Primary; fails over to dns2 if the Primary is down,
+#                              then to dns3 if dns2 is down too
+#   dns1.home.capilabs.dev  -> 192.168.10.2 only (pi-1, cluster Primary)
+#   dns2.home.capilabs.dev  -> 192.168.10.3 only (LXC 108, cluster Secondary, read-only zones)
+#   dns3.home.capilabs.dev  -> 192.168.10.4 only (LXC 101, cluster Secondary, read-only zones)
+#
+# Failover (not round-robin): the Secondaries can't edit zones. On failover you log in
+# again on the Secondary (sessions are per server) and can view, not edit, zones.
+# Docs: docs-zensical/docs/services/technitium-dns-lxc.md#web-console-through-traefik
+http:
+  routers:
+    technitium-local:
+      rule: "Host(`dns.home.capilabs.dev`)"
+      entrypoints: [websecure]
+      tls:
+        certResolver: cloudflare
+      service: technitium
+
+    technitium-dns1-local:
+      rule: "Host(`dns1.home.capilabs.dev`)"
+      entrypoints: [websecure]
+      tls:
+        certResolver: cloudflare
+      service: technitium-dns1
+
+    technitium-dns2-local:
+      rule: "Host(`dns2.home.capilabs.dev`)"
+      entrypoints: [websecure]
+      tls:
+        certResolver: cloudflare
+      service: technitium-dns2
+
+    technitium-dns3-local:
+      rule: "Host(`dns3.home.capilabs.dev`)"
+      entrypoints: [websecure]
+      tls:
+        certResolver: cloudflare
+      service: technitium-dns3
+
+  services:
+    # Shared name: always the Primary; a Secondary only while the Primary is down.
+    technitium:
+      failover:
+        service: technitium-dns1
+        fallback: technitium-secondaries
+
+    # dns2 first, dns3 only if dns2 is down too.
+    technitium-secondaries:
+      failover:
+        service: technitium-dns2
+        fallback: technitium-dns3
+
+    # The health checks are what let the failovers above notice a server is down.
+    technitium-dns1:            # Primary: pi-1 (Raspberry Pi 5)
+      loadBalancer:
+        healthCheck: {path: /, interval: 10s, timeout: 3s}
+        servers:
+          - url: "http://192.168.10.2:5380"
+
+    technitium-dns2:            # Secondary: LXC 108 on pvemaster1
+      loadBalancer:
+        healthCheck: {path: /, interval: 10s, timeout: 3s}
+        servers:
+          - url: "http://192.168.10.3:5380"
+
+    technitium-dns3:            # Secondary: LXC 101 on pvenode1
+      loadBalancer:
+        healthCheck: {path: /, interval: 10s, timeout: 3s}
+        servers:
+          - url: "http://192.168.10.4:5380"

@@ -6,6 +6,174 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-19 — UpSnap moved from Dokploy to pi-1; Wake-on-LAN on VLAN 10; pi-1 Traefik resolver fix
+
+**What:**
+
+- [UpSnap](services/upsnap.md) now runs on [`pi-1`](platforms/pi-1.md#upsnap) as a plain Docker
+  Compose stack in `~/docker/upsnap/` (host network, `192.168.10.2:8090`), routed by the Pi's
+  Traefik through a file route (`upsnap.yml`). Data (PocketBase) and the shutdown SSH key were copied
+  from `docker-dev-1`.
+- Wake-on-LAN moved to VLAN 10: SODOLA ports 1–3 (onboard NICs) access VLAN 10, VLAN 10 added to
+  SODOLA port 8 and MikroTik `ether8`. UpSnap devices use the nodes' VLAN 10 IPs
+  (`192.168.10.5`–`.7`), the SSH key's `from=` is `192.168.10.2`, and `known_hosts` is rebuilt for
+  the VLAN 10 IPs.
+- Traefik on `pi-1`: every route served the self-signed default certificate because both ACME
+  resolvers pointed at storage files that didn't exist inside the container. Fixed the `cloudflare`
+  resolver's path; it then issued `upsnap.home.capilabs.dev`. The unused HTTP-01 `letsencrypt`
+  resolver still logs errors (to be removed).
+
+**Why:** on `docker-dev-1` (a VM on `pvemaster1`) UpSnap went down with the cluster and could never
+wake `pvemaster1`. On the Pi it survives a full Proxmox outage. VLAN 10 instead of a VLAN 40 leg on
+the Pi (macvlan + `ether7` trunk) keeps the Pi single-VLAN and the container on the same
+host-network design; every node already has a VLAN 10 address for ping and SSH.
+
+**Checked:** `upsnap-local@file` router `enabled`; certificate issued by Let's Encrypt
+(2026-12-20 04:36 UTC); `pvemaster1` and `pvenode1` VLAN 10 host keys match their VLAN 40 ones;
+`192.168.10.7` (`pvenode2`) didn't answer `ssh-keyscan`.
+
+**Files:** `pi-1/docker/upsnap/compose.yml`, `pi-1/docker/upsnap/.env.sample`,
+`pi-1/docker/traefik/config/dynamic/upsnap.yml` (new),
+`docs-zensical/docs/services/upsnap.md`, `docs-zensical/docs/platforms/pi-1.md`,
+`docs-zensical/docs/network/usb-2.5g-adapters.md`, `docs-zensical/docs/network/README.md`,
+`docs-zensical/docs/inventory/hardware.md`, `docs-zensical/docs/inventory/ip-plan.md`,
+`docs-zensical/docs/services/README.md`, `docs-zensical/docs/gotchas.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Confirm the switch changes, `from=`, the `check` test on all three nodes, the device IPs, the
+  Technitium record, and a wake from power-off including `pvemaster1`
+  ([open items](open-items.md)).
+- [ ] Clean up `docker-dev-1` (Dokploy app, `/etc/dokploy/traefik/dynamic/upsnap.yml`,
+  `/mnt/docker-storage/upsnap`) and `git rm` the old `dokploy/.../upsnap/` and
+  `dokploy/traefik/dynamic/upsnap.yml`.
+- [ ] `pi-1` Traefik: remove the `letsencrypt` resolver, record the fixed `storage:` path.
+- [ ] `pi-1`: decide on `cgroup_enable=memory` (memory limits are ignored).
+
+---
+
+## 2026-12-19 — Traefik on docker-dev-1: Technitium Primary (pi-1) removed
+
+**What:** Removed `192.168.10.2` (`dns1`, `pi-1`) from `dokploy/traefik/dynamic/technitium.yml`:
+the `technitium-dns1-local` router (`dns1.home.capilabs.dev`), the `technitium-dns1` service and
+the nested `technitium-secondaries` failover. `dns.home.capilabs.dev` now goes to `dns2`
+(LXC 108), and to `dns3` (LXC 101) while `dns2` is down.
+
+**Why:** the Primary is a Raspberry Pi, not an LXC, and is no longer published through
+`docker-dev-1`'s Traefik.
+
+**Effect:** every name in this file now reaches a Secondary, where zones are read-only. Zone
+edits go through the Primary's console (`http://192.168.10.2:5380`).
+
+**Files:** `dokploy/traefik/dynamic/technitium.yml`,
+`docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/platforms/pi-1.md`,
+`docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Decide where `dns1.home.capilabs.dev` is served (e.g. a route on `pi-1`'s Traefik) and
+  point its Technitium record there; until then it has no route on `docker-dev-1`.
+- [ ] Apply on `docker-dev-1` together with the rename (entry below).
+
+---
+
+## 2026-12-19 — Traefik: technitium-lxc.yml renamed to technitium.yml
+
+**What:** Renamed `dokploy/traefik/dynamic/technitium-lxc.yml` to `technitium.yml` and its routers
+and services after the console hostnames: `technitium-lxc` → `technitium`,
+`technitium-lxc-secondaries` → `technitium-secondaries`, `technitium-lxc-1/2/3` →
+`technitium-dns1/2/3`. Hostnames, IPs, failover order and health checks are unchanged.
+
+**Why:** since 2026-12-18 the Primary (`.2`) is `pi-1`, a Raspberry Pi, not an LXC, so the old
+names were misleading.
+
+**Files:** `dokploy/traefik/dynamic/technitium.yml` (renamed),
+`docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/platforms/pi-1.md`,
+`docs-zensical/docs/services/README.md`, `docs-zensical/docs/services/upsnap.md`,
+`docs-zensical/docs/gotchas.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Install `technitium.yml` on `docker-dev-1` and delete `technitium-lxc.yml` there in the same step
+  (commands on [Technitium DNS (LXC)](services/technitium-dns-lxc.md#web-console-through-traefik)).
+- [ ] Check `dns`, `dns1`, `dns2`, `dns3.home.capilabs.dev` load afterwards.
+
+---
+
+## 2026-12-19 — Technitium LXC script: root SSH password login
+
+**What:** `create-technitium-lxc.sh` has a new `ROOT_SSH_PASSWORD` option (default `1`). It writes
+`/etc/ssh/sshd_config.d/10-root-password-login.conf` (`PermitRootLogin yes`,
+`PasswordAuthentication yes`) in the new container, checks it with `sshd -t` and restarts `ssh`.
+`0` keeps the template default (keys only). Documented the manual fix for existing containers.
+
+**Why:** SSH to LXC 101 (`192.168.10.4`) failed with `Permission denied (publickey,password)`:
+the Debian template defaults to `PermitRootLogin prohibit-password` and the container had no key,
+so `root` couldn't log in with its password. Keys would need adding on every workstation.
+
+**Files:** `scripts/proxmox/create-technitium-lxc.sh`,
+`docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Not tested yet: run the script once (or the manual command on LXC 101 / LXC 108) and check `ssh root@<ip>` with the password.
+
+---
+
+## 2026-12-18 — Docker and Traefik on pi-1
+
+**What:** Installed Docker on `pi-1` and set up Traefik v3.6.25 in `~/docker/traefik/` (plain Docker
+Compose). Its static config copies Dokploy's Traefik on `docker-dev-1`: entrypoints `web`/`websecure`,
+HTTP/3 and the `cloudflare` DNS-challenge certresolver. The dashboard is at
+`https://traefik-pi.home.capilabs.dev` with a Let's Encrypt certificate (checked: dashboard `200`
+over HTTPS; TODO: confirm the issuer with the `openssl` check on the pi-1 page). The `whoami` test
+container was removed afterwards (TODO: confirm). Config files stay on the Pi.
+
+**Why:** to put services that run on the Pi behind Traefik with the same labels and certificates as
+`docker-dev-1`, independent of the Proxmox cluster.
+
+**Issues:** the first certificate failed Traefik's DNS propagation pre-check against 1.1.1.1; fixed
+with `propagation.disableChecks` (see [gotchas](gotchas.md#raspberry-pi)). From the Pi itself,
+`home.capilabs.dev` names resolve to Cloudflare, because the Pi uses public DNS.
+
+**Files:** `docs-zensical/docs/platforms/pi-1.md`, `docs-zensical/docs/gotchas.md`,
+`docs-zensical/docs/services/README.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Diff the Pi's `config/traefik.yml` against the live `/etc/dokploy/traefik/traefik.yml` on `docker-dev-1`.
+- [ ] Store the Cloudflare DNS token in Infisical and record the path on [pi-1](platforms/pi-1.md#traefik).
+- [ ] Back up `~/docker/traefik/` (config + `certs/acme.json`) to `/mnt/sdcard` and the NAS.
+
+---
+
+## 2026-12-18 — Planned: ZFS replication + HA for node maintenance
+
+**What:** Wrote [ZFS replication + HA](platforms/proxmox-replication-ha.md). The plan is a pool
+`tank` on one enterprise SATA SSD per node (PM893 / PM883 or similar, 960 GB or larger, single disk,
+no mirror). Every guest replicates to both other nodes every 5 minutes, and the guests are under HA.
+The page also covers the ARC cap (4 GiB), moving disks off `local-lvm`, keeping clustered guests
+apart with HA rules, and the maintenance-mode procedure. It recommends leaving the HA
+`shutdown_policy` on `conditional`, because the whole lab is sometimes shut down. Nothing applied
+yet.
+
+**Why:** to shut one node down for maintenance and have its guests move to the other nodes and come
+back afterwards. The cluster already has 3 votes, so no QDevice is needed. `local-lvm` can't be
+replicated, so the disks have to move to ZFS.
+
+**Files:** `docs-zensical/docs/platforms/proxmox-replication-ha.md` (new), `docs-zensical/zensical.toml`,
+`docs-zensical/docs/platforms/proxmox.md`, `docs-zensical/docs/open-items.md`,
+`docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Confirm a free 2.5" bay in each node (and whether the 480/512 GB SSDs already use them).
+- [ ] Check guests for CPU type `host` and passthrough devices.
+- [ ] Verify the PVE 9.2 HA resource-affinity rule (UI name and CLI) and record it on the page.
+
+---
+
 ## 2026-12-18 — DNS clients: every lab client uses all three Technitium servers
 
 **What:** Pointed every lab client at `192.168.10.2`, `192.168.10.3`, `192.168.10.4`:

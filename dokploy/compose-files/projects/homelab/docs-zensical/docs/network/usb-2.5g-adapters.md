@@ -25,15 +25,15 @@ flowchart LR
         nic0[nic0 / eno1 onboard 1G] -.-> vmbr0["vmbr0 + vmbr0.10–.40<br/>fallback · no IPs<br/>Wake-on-LAN"]
     end
     vmbr1 == trunk ==> sw["MikroTik ether2 / ether3 / ether4<br/>PVID 1 untagged · 10/20/30/40 tagged"]
-    vmbr0 -. "onboard 1G · SODOLA port 1/2/3<br/>access VLAN 40" .-> sodola["SODOLA SL902<br/>192.168.1.3"]
-    sodola -. "SODOLA 8 ↔ ether8<br/>VLAN 1 untagged + 40 tagged" .-> sw
+    vmbr0 -. "onboard 1G · SODOLA port 1/2/3<br/>access VLAN 10" .-> sodola["SODOLA SL902<br/>192.168.1.3"]
+    sodola -. "SODOLA 8 ↔ ether8<br/>VLAN 1 untagged + 10, 40 tagged" .-> sw
 ```
 
 - **`vmbr1`** is a VLAN-aware Linux bridge on the USB adapter, restricted to `bridge-vids 10 20 30 40`. It carries the host's management IP and default gateway (`192.168.1.1`) on VLAN 1 (untagged), and the guests' tagged traffic.
 - **Host VLAN interfaces** `vmbr1.10`, `.20`, `.30`, `.40` give each host an address on every VLAN (`.5` on `pvemaster1`, `.6` on `pvenode1`, `.7` on `pvenode2` — see [ip-plan](../inventory/ip-plan.md#proxmox-hosts)). This is what lets the hosts mount NFS on VLAN 20 directly, without routing through the MikroTik.
 - **`vmbr0`** on the onboard 1G NIC is kept fully configured — including `vmbr0.10–.40` — but with **no IPs**. If the USB adapter dies, moving the IPs back to `vmbr0` (and the cable to the onboard port) restores the host without rebuilding the config. All three nodes have it: `eno1` on `pvemaster1`, `nic0` on `pvenode1` and `pvenode2`.
 - **Onboard NICs (since 2026-11-27):** cabled to the SODOLA on all three nodes for **Wake-on-LAN** only. `vmbr0` still has no IP. See [Wake-on-LAN](#wake-on-lan-onboard-nics).
-- **Switch side:** each host's USB adapter is on a MikroTik trunk port: PVID 1 / VLAN 1 untagged, VLANs 10, 20, 30, 40 tagged. See the [switch port map](../inventory/hardware.md#switch-port-map). The onboard 1G ports go to the **SODOLA** switch (`192.168.1.3`), not the MikroTik: `pvemaster1` port 1, `pvenode1` port 2, `pvenode2` port 3. The SODOLA uplinks from its port 8 to MikroTik `ether8`. Ports 1–3 are access ports on VLAN 40, and port 8 / `ether8` is a trunk (VLAN 1 untagged, VLAN 40 tagged), set 2026-11-27 for [Wake-on-LAN](#wake-on-lan-onboard-nics). See the [SODOLA port map](../inventory/hardware.md#sodola-port-map).
+- **Switch side:** each host's USB adapter is on a MikroTik trunk port: PVID 1 / VLAN 1 untagged, VLANs 10, 20, 30, 40 tagged. See the [switch port map](../inventory/hardware.md#switch-port-map). The onboard 1G ports go to the **SODOLA** switch (`192.168.1.3`), not the MikroTik: `pvemaster1` port 1, `pvenode1` port 2, `pvenode2` port 3. The SODOLA uplinks from its port 8 to MikroTik `ether8`. Ports 1–3 are access ports on VLAN 10 (VLAN 40 from 2026-11-27 to 2026-12-19), and port 8 / `ether8` is a trunk (VLAN 1 untagged, VLANs 10 and 40 tagged), for [Wake-on-LAN](#wake-on-lan-onboard-nics). See the [SODOLA port map](../inventory/hardware.md#sodola-port-map).
 
 ## How it was rolled out
 
@@ -289,16 +289,31 @@ Notes:
 
 Each node's onboard 1G NIC is cabled to the SODOLA switch only so the host can be woken from power-off. The USB adapters can't be relied on for that, because USB ports usually lose power when the host is off. Magic packets are matched on the NIC's MAC, below the IP layer, so the onboard NIC has link and WoL enabled but **no IP**. `vmbr0` stays the no-IP fallback bridge. Configured on all three nodes on 2026-11-27.
 
-**The onboard NICs are on VLAN 40** (SODOLA ports 1–3, access VLAN 40). A magic packet is a broadcast, and broadcasts don't cross a router, so the sender must be on the same VLAN as the NICs. [UpSnap](../services/upsnap.md) runs on `docker-dev-1` on VLAN 40; while the NICs were on VLAN 1 its packets stopped at the MikroTik. Moved to VLAN 40 on 2026-11-27, with the uplink turned into a trunk:
+**The onboard NICs are on VLAN 10** (SODOLA ports 1–3, access VLAN 10, since 2026-12-19). A magic packet is a broadcast, and broadcasts don't cross a router, so the sender must be on the same VLAN as the NICs. [UpSnap](../services/upsnap.md) runs on [`pi-1`](../platforms/pi-1.md) on VLAN 10.
+
+History: while the NICs were on VLAN 1, packets from UpSnap (then on `docker-dev-1`, VLAN 40) stopped at the MikroTik, so on 2026-11-27 they moved to VLAN 40 and the uplink became a trunk. On 2026-12-19 UpSnap moved to `pi-1` (VLAN 10), and the NICs followed to VLAN 10, instead of giving the Pi a VLAN 40 leg. TODO: confirm the switch changes below were applied.
 
 ```mermaid
 flowchart LR
-    upsnap["UpSnap<br/>docker-dev-1 · VLAN 40"] --> mt[MikroTik]
-    mt -- "ether8 ↔ port 8 · trunk<br/>VLAN 1 untagged · VLAN 40 tagged" --> sodola[SODOLA]
-    sodola -- "port 1 · access VLAN 40" --> n1[pvemaster1 eno1]
-    sodola -- "port 2 · access VLAN 40" --> n2[pvenode1 nic0]
-    sodola -- "port 3 · access VLAN 40" --> n3[pvenode2 nic0]
+    upsnap["UpSnap<br/>pi-1 · VLAN 10"] -- "ether7 · access VLAN 10" --> mt[MikroTik]
+    mt -- "ether8 ↔ port 8 · trunk<br/>VLAN 1 untagged · VLANs 10, 40 tagged" --> sodola[SODOLA]
+    sodola -- "port 1 · access VLAN 10" --> n1[pvemaster1 eno1]
+    sodola -- "port 2 · access VLAN 10" --> n2[pvenode1 nic0]
+    sodola -- "port 3 · access VLAN 10" --> n3[pvenode2 nic0]
 ```
+
+- **MikroTik `ether8`, VLAN 10 (2026-12-19):** added as tagged on VLAN 10. VLAN 10's `untagged` list has `ether7` (`pi-1`): leave it as is. `set tagged=` replaces the list, so check it first and keep every port on it.
+
+    ```bash
+    # on the MikroTik
+    /interface bridge vlan print detail where vlan-ids=10
+    /interface bridge vlan set [find vlan-ids=10] tagged=bridge,ether2,ether3,ether4,ether8
+    ```
+
+- **SODOLA port 8:** Trunk, Native VLAN 1, Trunk vlan `1,10,40`. VLAN 40 can come off once nothing on the SODOLA needs it (optional).
+- **SODOLA ports 1–3:** Access VLAN 10.
+
+The VLAN 40 setup of 2026-11-27, still in place on the uplink:
 
 - **MikroTik `ether8`:** PVID 1 (unchanged, `admit-all`), added as tagged on VLAN 40. `set tagged=` replaces the list, so check the configured list first and keep every port on it. Configured list checked 2026-11-27: `tagged=ether2,ether3,ether4,bridge,ether8` (`ether4` only drops out of `current-tagged` while `pvenode2` is off).
 
@@ -309,7 +324,7 @@ flowchart LR
     ```
 
 - **SODOLA port 8:** Trunk, Native VLAN 1, Trunk vlan 1 + 40. VLAN 1 stays untagged so the SODOLA's management address (`192.168.1.3`) keeps working. It was briefly set to Access VLAN 40, which mixes VLAN 1 into VLAN 40: don't.
-- **SODOLA ports 1–3:** Access VLAN 40. Access ports carry one VLAN with no tags on the cable, which is what a powered-off NIC needs.
+- **SODOLA ports 1–3:** were Access VLAN 40 until 2026-12-19, now Access VLAN 10. Access ports carry one VLAN with no tags on the cable, which is what a powered-off NIC needs.
 
 | Host | NIC | MAC | SODOLA port | BIOS |
 |---|---|---|---|---|
@@ -338,26 +353,28 @@ ethtool $NIC | grep -E 'Wake-on|Link detected'   # Wake-on: g, Link detected: ye
 
 TODO: paste the check output from each node.
 
-Ways to wake a node. Every one sends on VLAN 40:
+Ways to wake a node. Every one sends on VLAN 10 (the NICs' VLAN since 2026-12-19):
 
-- **[UpSnap](../services/upsnap.md)** (`https://upsnap.home.capilabs.dev`) for `pvenode1` and `pvenode2`. Not `pvemaster1`: UpSnap runs on it.
-- **The MikroTik**, for any node, including `pvemaster1`:
+- **[UpSnap](../services/upsnap.md)** (`https://upsnap.home.capilabs.dev`) on `pi-1`, for every node, `pvemaster1` included.
+- **The MikroTik**, for any node:
 
     ```bash
     # on the MikroTik
-    /tool wol interface=vlan-40 mac=7c:57:58:5d:a2:e4   # pvemaster1
-    /tool wol interface=vlan-40 mac=20:88:10:97:b9:44   # pvenode1
-    /tool wol interface=vlan-40 mac=30:13:8b:81:e4:a8   # pvenode2
+    /tool wol interface=vlan-10 mac=7c:57:58:5d:a2:e4   # pvemaster1
+    /tool wol interface=vlan-10 mac=20:88:10:97:b9:44   # pvenode1
+    /tool wol interface=vlan-10 mac=30:13:8b:81:e4:a8   # pvenode2
     ```
 
-- **Another node**, out of its VLAN 40 interface (`vmbr1.40`, not `vmbr1`, which is VLAN 1):
+- **Another node**, out of its VLAN 10 interface (`vmbr1.10`, not `vmbr1`, which is VLAN 1):
 
     ```bash
     apt install -y etherwake                 # once, on the sending node
-    etherwake -i vmbr1.40 7c:57:58:5d:a2:e4   # pvemaster1
-    etherwake -i vmbr1.40 20:88:10:97:b9:44   # pvenode1
-    etherwake -i vmbr1.40 30:13:8b:81:e4:a8   # pvenode2
+    etherwake -i vmbr1.10 7c:57:58:5d:a2:e4   # pvemaster1
+    etherwake -i vmbr1.10 20:88:10:97:b9:44   # pvenode1
+    etherwake -i vmbr1.10 30:13:8b:81:e4:a8   # pvenode2
     ```
+
+- **The Pi itself**, without UpSnap: `sudo apt install -y wakeonlan && wakeonlan -i 192.168.10.255 <mac>`.
 
 Check that a packet reaches a NIC while the node is still running, then wake it from power-off:
 
@@ -366,7 +383,7 @@ Check that a packet reaches a NIC while the node is still running, then wake it 
 tcpdump -ni nic0 -e udp port 9      # expect a frame to ff:ff:ff:ff:ff:ff
 ```
 
-A wake from power-off worked on each node on 2026-11-27, after the VLAN 40 change; before it, the MikroTik could wake a node but UpSnap couldn't.
+A wake from power-off worked on each node on 2026-11-27, after the VLAN 40 change; before it, the MikroTik could wake a node but UpSnap couldn't. TODO: repeat the test on VLAN 10 from UpSnap on `pi-1`.
 
 ## Failback to the onboard NIC
 
@@ -472,9 +489,9 @@ source /etc/network/interfaces.d/*
 
 The standby path is `eno1` → SODOLA → uplink → MikroTik. It must carry the same VLANs as `ether2`, or a failover keeps VLAN 1 but loses NFS (VLAN 20) and the guest VLANs.
 
-- **SODOLA, host ports** (1 `pvemaster1`, 2 `pvenode1`, 3 `pvenode2`): PVID 1, VLAN 1 untagged, VLANs 10/20/30/40 tagged. They're access VLAN 40 today (for [Wake-on-LAN](#wake-on-lan-onboard-nics)); as trunks, magic packets from UpSnap would reach the NIC **tagged** VLAN 40. Most NICs match the magic pattern anywhere in the frame, but TODO: test a wake from power-off with the port trunked before relying on it.
-- **SODOLA, port 8 (uplink):** the same VLANs. Already a trunk with VLAN 1 native and VLAN 40 tagged (2026-11-27); add 10, 20, 30.
-- **MikroTik `ether8`:** add it to VLANs 10–30 tagged (VLAN 40 is done). `set tagged=` replaces the list, so the existing ports are included:
+- **SODOLA, host ports** (1 `pvemaster1`, 2 `pvenode1`, 3 `pvenode2`): PVID 1, VLAN 1 untagged, VLANs 10/20/30/40 tagged. They're access VLAN 10 today (for [Wake-on-LAN](#wake-on-lan-onboard-nics)); as trunks, magic packets from UpSnap would reach the NIC **tagged** VLAN 10. Most NICs match the magic pattern anywhere in the frame, but TODO: test a wake from power-off with the port trunked before relying on it.
+- **SODOLA, port 8 (uplink):** the same VLANs. Already a trunk with VLAN 1 native and VLANs 10 and 40 tagged (2026-11-27, 2026-12-19); add 20, 30.
+- **MikroTik `ether8`:** add it to VLANs 20 and 30 tagged (VLANs 10 and 40 are done). `set tagged=` replaces the list, so the existing ports are included:
 
 ```
 /interface bridge vlan set [find vlan-ids=10] tagged=bridge,ether2,ether3,ether4,ether8

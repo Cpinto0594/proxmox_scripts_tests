@@ -38,6 +38,8 @@ Source: `pvesm status` and `/etc/pve/storage.cfg` on `pvemaster1` (2026-10-27). 
 
 `images_nas` and both per-node SSD pools show 0 GiB used, so all guest disks are on each node's `local-lvm`. Because `local-lvm` is node-local, moving a guest to another node copies its disk (`--with-local-disks`).
 
+**Planned:** a ZFS pool `tank` on a SATA SSD in every node, with guest replication and HA, so a node can be emptied for maintenance and its guests come back afterwards. See [ZFS replication + HA](proxmox-replication-ha.md).
+
 ## Access & hardening
 
 - SSH: `PasswordAuthentication no`, `PermitRootLogin prohibit-password` on all nodes.

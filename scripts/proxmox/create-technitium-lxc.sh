@@ -46,7 +46,9 @@ Optional (default):
   SEARCHDOMAIN        home.capilabs.dev
   TIMEZONE            America/Bogota
   SSH_KEY_FILE        (none)        public key file for root, e.g. ~/.ssh/id_ed25519.pub
-  TAGS                dns;infra
+  ROOT_SSH_PASSWORD   1             1 = root can log in over SSH with ROOT_PASSWORD
+                                    (PermitRootLogin yes); 0 = keys only (Debian default)
+  TAGS               dns;infra
   FORWARDERS          1.1.1.1,8.8.8.8
   FORWARDER_PROTOCOL  Udp           (Udp, Tcp, Tls, Https, Quic)
   RECURSION           AllowOnlyForPrivateNetworks
@@ -81,6 +83,7 @@ NAMESERVER="${NAMESERVER:-1.1.1.1}"
 SEARCHDOMAIN="${SEARCHDOMAIN:-home.capilabs.dev}"
 TIMEZONE="${TIMEZONE:-America/Bogota}"
 SSH_KEY_FILE="${SSH_KEY_FILE:-}"
+ROOT_SSH_PASSWORD="${ROOT_SSH_PASSWORD:-1}"
 TAGS="${TAGS:-dns;infra}"
 DNS_SERVER_DOMAIN="${DNS_SERVER_DOMAIN:-}"
 FORWARDERS="${FORWARDERS:-1.1.1.1,8.8.8.8}"
@@ -113,6 +116,8 @@ fi
 [[ "$IP" == */* ]]  || die "IP must include the prefix length, e.g. ${IP}/24"
 [[ -z "$SSH_KEY_FILE" || -r "$SSH_KEY_FILE" ]] || die "SSH_KEY_FILE not readable: $SSH_KEY_FILE"
 [[ -z "$RESTORE_BACKUP" || -r "$RESTORE_BACKUP" ]] || die "RESTORE_BACKUP not readable: $RESTORE_BACKUP"
+[[ "$ROOT_SSH_PASSWORD" == "0" || "$ROOT_SSH_PASSWORD" == "1" ]] \
+  || die "ROOT_SSH_PASSWORD must be 0 or 1, got: $ROOT_SSH_PASSWORD"
 
 CTID="${CTID:-$(pvesh get /cluster/nextid)}"
 if pct status "$CTID" >/dev/null 2>&1 || qm status "$CTID" >/dev/null 2>&1; then
@@ -251,6 +256,22 @@ log "Setting the container root password"
 printf 'root:%s\n' "$ROOT_PASSWORD" | pct exec "$CTID" -- chpasswd \
   || die "setting the root password failed"
 
+if [[ "$ROOT_SSH_PASSWORD" == "1" ]]; then
+  log "Allowing root SSH login with the password"
+  # Debian/Ubuntu default to PermitRootLogin prohibit-password (keys only). A drop-in
+  # overrides it: sshd_config includes sshd_config.d/*.conf before its own settings.
+  # The first value sshd reads wins, so the 10- prefix also beats later drop-ins such as
+  # Ubuntu's 50-cloud-init.conf (PasswordAuthentication no).
+  pct exec "$CTID" -- bash -c '
+    set -e
+    [ -x /usr/sbin/sshd ] || { apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq openssh-server; }
+    mkdir -p /etc/ssh/sshd_config.d
+    printf "PermitRootLogin yes\nPasswordAuthentication yes\n" > /etc/ssh/sshd_config.d/10-root-password-login.conf
+    /usr/sbin/sshd -t
+    systemctl try-restart ssh.service
+  ' || die "enabling root SSH password login failed"
+fi
+
 # ---- install Technitium -----------------------------------------------------
 log "Updating packages and installing curl, jq, dnsutils"
 pct exec "$CTID" -- bash -c '
@@ -324,13 +345,33 @@ else
   warn "dig returned nothing - check forwarders and the container's outbound DNS"
 fi
 
+# The wait loop above only proves the console answers on 127.0.0.1 inside the container.
+# Check it from this node on the container's own IP, so a console bound to loopback only
+# (Web Service Local Addresses = 127.0.0.1) fails here instead of after "Done".
+log "Checking the web console from $(hostname) on http://${IP%/*}:5380"
+console_ok=0
+for _ in $(seq 1 10); do
+  curl -fsS -o /dev/null -m 3 "http://${IP%/*}:5380/" 2>/dev/null && { console_ok=1; break; }
+  sleep 2
+done
+if [[ $console_ok -eq 0 ]]; then
+  listen="$(pct exec "$CTID" -- ss -Hltn 'sport = :5380' 2>/dev/null | awk '{print $4}' | paste -sd' ' -)"
+  if [[ -n "$listen" ]] && ! grep -qvE '^(127\.0\.0\.1|\[::1\]):5380$' <<<"${listen// /$'\n'}"; then
+    die "the web console listens on loopback only (${listen}). Set Settings > Web Service >
+       Web Service Local Addresses to 0.0.0.0 and [::] (or the API: settings/set with
+       webServiceLocalAddresses=0.0.0.0,[::]), then check: curl http://${IP%/*}:5380/"
+  fi
+  warn "the console isn't reachable from $(hostname) on ${IP%/*}:5380 (listening on: ${listen:-nothing})"
+  warn "check routing/firewall between this node and VLAN ${VLAN:-untagged}, and: pct exec ${CTID} -- systemctl status dns"
+fi
+
 cat <<EOF
 
 Done.
   Container : ${CTID} (${CT_HOSTNAME}) on $(hostname)
   DNS       : ${IP%/*}:53 (udp/tcp)
   Console   : http://${IP%/*}:5380  (user: admin)
-  OS login  : root (pct enter ${CTID}, Proxmox console, or SSH with a key)
+  OS login  : root (pct enter ${CTID}, Proxmox console, or SSH$( [[ "$ROOT_SSH_PASSWORD" == "1" ]] && echo " with the root password or a key" || echo " with a key" ))
 
 Next: see the "After install" section of docs/services/technitium-dns-lxc.md.
 EOF

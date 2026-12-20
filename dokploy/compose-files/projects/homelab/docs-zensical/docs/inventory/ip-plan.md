@@ -46,7 +46,7 @@ On all three nodes, host IPs live on `vmbr1` (USB 2.5G adapter) and its VLAN sub
 | `pvenode1` | 192.168.1.91 | 192.168.10.6 | 192.168.20.6 | 192.168.30.6 | 192.168.40.6 | ether3 |
 | `pvenode2` | 192.168.1.92 | 192.168.10.7 | 192.168.20.7 | 192.168.30.7 | 192.168.40.7 | ether4 |
 
-**Onboard NIC (`vmbr0`):** no IPs. The onboard NICs are cabled to the SODOLA for [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) only, on access ports in VLAN 40 (since 2026-11-27). They briefly had `192.168.1.100`–`.102` on 2026-11-27, removed the same day on all three nodes.
+**Onboard NIC (`vmbr0`):** no IPs. The onboard NICs are cabled to the SODOLA for [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) only, on access ports in VLAN 10 since 2026-12-19 (VLAN 40 from 2026-11-27), the same VLAN as [UpSnap](../services/upsnap.md) on `pi-1`. UpSnap reaches the nodes for ping and SSH on their VLAN 10 addresses (`192.168.10.5`–`.7`). They briefly had `192.168.1.100`–`.102` on 2026-11-27, removed the same day on all three nodes.
 
 All subnets are /24. Pattern: each new node takes the previous node's addresses +1 — `.90`, `.91`, `.92` on VLAN 1 and `.5`, `.6`, `.7` on VLANs 10–40. `pvenode2` is the third node.
 
@@ -59,7 +59,7 @@ All subnets are /24. Pattern: each new node takes the previous node's addresses 
 |---|---|---|
 | MikroTik CRS310-8G+2S+IN | 192.168.1.2 | Core switch/router, management (WebFig/Winbox/SSH). Static, on `bridge`. Also the gateway (`.1`) on VLANs 10–40, see [VLANs](#vlans) |
 | SODOLA SL902-SWTGW218AS | 192.168.1.3 | Managed switch, web UI. TODO: confirm static vs DHCP reservation |
-| Raspberry Pi 5 `pi-1` | 192.168.10.2 | Management node and Technitium cluster **Primary** (since 2026-12-18), `dns1.home.capilabs.dev`. `eth0` (MAC `98:fe:54:19:79:69`), static on the Pi (NetworkManager profile `eth0-vlan10`), gateway `192.168.10.1`. MikroTik `ether7`, access VLAN 10. Took `.2` from LXC 108 on 2026-12-18 (was `192.168.10.4`, before that `192.168.1.89` on VLAN 1). See [pi-1](../platforms/pi-1.md) |
+| Raspberry Pi 5 `pi-1` | 192.168.10.2 | Management node and Technitium cluster **Primary** (since 2026-12-18), `dns1.home.capilabs.dev`. Also Traefik and [UpSnap](../services/upsnap.md) (`192.168.10.2:8090`, since 2026-12-19). `eth0` (MAC `98:fe:54:19:79:69`), static on the Pi (NetworkManager profile `eth0-vlan10`), gateway `192.168.10.1`. MikroTik `ether7`, access VLAN 10. Took `.2` from LXC 108 on 2026-12-18 (was `192.168.10.4`, before that `192.168.1.89` on VLAN 1). See [pi-1](../platforms/pi-1.md) |
 | Technitium DNS (Secondary, LXC 108) | 192.168.10.3 | LXC 108 on `pvemaster1`, cluster Secondary, `dns2.home.capilabs.dev`. Was the Primary on `.2` until 2026-12-18, then briefly on `.4` |
 | Technitium DNS (Secondary, LXC 101) | 192.168.10.4 | LXC 101, cluster Secondary, `dns3.home.capilabs.dev` (since 2026-12-18). TODO: node, and whether it's the former `.3` Secondary or a new container from the script |
 | Technitium DNS VIP (keepalived) | 192.168.10.10 | Reserved, **not in use** (optional since clients list all three servers). Would float between `pi-1`, LXC 108 and LXC 101, VRRP ID 53. See [DNS VIP](../services/technitium-dns-ha.md) |

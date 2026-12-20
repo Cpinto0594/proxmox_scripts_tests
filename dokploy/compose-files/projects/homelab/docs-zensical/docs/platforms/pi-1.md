@@ -8,7 +8,9 @@ shutdown and monitoring running while the Proxmox nodes are down.
     the device. On 2026-12-18 the Pi moved to VLAN 10 (MikroTik `ether7`), first on
     `192.168.10.4`, then the same day to `192.168.10.2`, swapped with LXC 108 (now `.4`), see
     [Network](#network). Technitium is installed and has been the cluster **Primary** since
-    2026-12-18. Tailscale, NUT and Uptime Kuma aren't installed yet. See [next steps](#next-steps).
+    2026-12-18. Docker and [Traefik](#traefik) run since 2026-12-18.
+    [UpSnap](#upsnap) moved here from `docker-dev-1` on 2026-12-19. Tailscale, NUT and Uptime
+    Kuma aren't installed yet. See [next steps](#next-steps).
 
 ## Purpose
 
@@ -19,15 +21,17 @@ flowchart LR
         ts[Tailscale<br/>subnet router]
         nut[NUT<br/>UPS shutdown]
         kuma[Uptime Kuma<br/>Slack alerts]
+        upsnap[UpSnap<br/>Wake-on-LAN]
     end
     dns == cluster sync ==> s[Secondaries<br/>.3 LXC 108 · .4 LXC 101]
     ts -.-> lan[LAN / VLANs]
     nut -.-> ups[Forza BT-601 UPS]
     nut -.shutdown.-> pve[Proxmox nodes]
     kuma -.checks.-> pve
+    upsnap == wake / shutdown ==> pve
 ```
 
-Technitium is running. The other three are planned.
+Technitium and UpSnap are running. The other three are planned.
 
 - **DNS:** the Technitium cluster **Primary** since 2026-12-18, on `192.168.10.2` (the address
   every client uses first), so name resolution and zone edits survive a full Proxmox outage. The
@@ -38,6 +42,8 @@ Technitium is running. The other three are planned.
 - **UPS:** NUT client or server for UPS-triggered shutdowns of the Proxmox nodes. TODO:
   check whether the Forza BT-601 has a USB data port NUT supports.
 - **Monitoring:** Uptime Kuma, outside the cluster so it can report the cluster being down.
+- **Wake-on-LAN:** [UpSnap](../services/upsnap.md) since 2026-12-19, so every Proxmox node can be
+  woken (and shut down) while the cluster is off. See [UpSnap](#upsnap).
 
 ## Hardware
 
@@ -371,7 +377,7 @@ flowchart LR
    `192.168.10.3` lists the Primary at `.4`. Until Technitium runs on the Pi, `.2` doesn't
    answer DNS and clients fall back to `.3`.
 1. Back up the current Primary (API backup, see
-   [Technitium DNS (LXC)](../services/technitium-dns-lxc.md#migrating-rebuilding-the-production-server))
+   [Technitium DNS (LXC)](../services/technitium-dns-lxc.md#migrating-rebuilding-a-server))
    and snapshot LXC 108:
 
     ```bash
@@ -399,9 +405,10 @@ flowchart LR
 5. Promote the Pi (its own node menu → **Promote To Primary**). TODO: check whether this works
    with LXC 108 still running (otherwise `pct stop 108` first), and whether `192.168.10.3` follows
    the new Primary by itself (otherwise *Edit Node* on it).
-6. Nothing to re-point: clients already use `192.168.10.2` first, and the Traefik failover
-   (`dokploy/traefik/dynamic/technitium-lxc.yml`) is by IP, so `.2` → `.3` → `.4` becomes
-   Pi (Primary) → Secondary → LXC 108 on its own. Check that `192.168.10.2` answers:
+6. Nothing to re-point: clients already use `192.168.10.2` first. (The Traefik failover in
+   `dokploy/traefik/dynamic/technitium.yml` was by IP too; since 2026-12-19 it no longer
+   includes the Pi, see [Technitium DNS (LXC)](../services/technitium-dns-lxc.md#web-console-through-traefik).)
+   Check that `192.168.10.2` answers:
 
     ```bash
     dig @192.168.10.2 example.com +short
@@ -410,6 +417,192 @@ flowchart LR
    setup has run for a few days.
 8. Test: stop the Proxmox side (or `pct stop 108`) and check lookups and the
    `dns.home.capilabs.dev` console still work.
+
+## Docker
+
+Installed with Docker's script (Engine, CLI, Compose plugin), `carlosp` in the `docker` group.
+TODO: confirm these are the exact commands that were run.
+
+```bash
+curl -fsSL https://get.docker.com -o get-docker.sh
+sudo sh get-docker.sh
+sudo usermod -aG docker $USER          # log out and back in
+sudo systemctl enable --now docker
+docker run --rm hello-world
+```
+
+**Memory limits don't apply.** Raspberry Pi OS boots with the memory cgroup off, so a compose
+`memory:` limit prints `Your kernel does not support memory limit capabilities or the cgroup is not
+mounted. Limitation discarded.` and the container runs without it (CPU limits still work). Seen
+with [UpSnap](#upsnap) on 2026-12-19. To turn it on (needs a reboot; DNS clients fall back to `.3`
+and `.4` meanwhile):
+
+```bash
+cat /sys/fs/cgroup/cgroup.controllers            # no "memory" = off
+sudo cp /boot/firmware/cmdline.txt /boot/firmware/cmdline.txt.bak
+sudo sed -i '1 s/$/ cgroup_enable=memory/' /boot/firmware/cmdline.txt
+cat /boot/firmware/cmdline.txt                   # still ONE line
+sudo reboot
+```
+
+TODO: record whether this was done. After it, recreate containers with a limit
+(`docker compose up -d --force-recreate`) and check `docker inspect <name> --format '{{.HostConfig.Memory}}'`.
+
+## Traefik
+
+Reverse proxy for services on the Pi, set up 2026-12-18. A plain Docker Compose stack, not
+Dokploy. The static config and compose file live only on the Pi, not in this repo. Dynamic route
+files written in this repo are under `pi-1/docker/traefik/config/dynamic/` (so far `upsnap.yml`).
+
+| Item | Detail |
+|---|---|
+| Folder | `~/docker/traefik/` on `pi-1` |
+| Image | `traefik:v3.6.25`, the same version as `dokploy-traefik` on `docker-dev-1` |
+| Ports | 80, 443 (tcp+udp, HTTP/3), 8080 (dashboard, LAN / Tailscale only) |
+| Docker network | `proxy`, external: `docker network create proxy` once |
+| Certificates | `cloudflare` certresolver, DNS challenge, `CF_DNS_API_TOKEN` in `~/docker/traefik/.env`. TODO: Infisical path of the token |
+| Dashboard | `https://traefik-pi.home.capilabs.dev` (Technitium A record → `192.168.10.2`), `http://192.168.10.2:8080/dashboard/` |
+| API | `http://192.168.10.2:8080/api/http/routers/<name>@file` (router status and errors) |
+| Logs | `~/docker/traefik/logs/traefik.log` (`log.filePath: /var/log/traefik/traefik.log`, level `INFO`). **Not** in `docker compose logs`, which stays empty |
+| File routes | `dashboard.yml`, `upsnap.yml` ([UpSnap](#upsnap)), plus `technitium-*` and `kvm-local` routers seen in the log on 2026-12-19. TODO: list the files in `config/dynamic/` |
+
+```
+~/docker/traefik/
+├── docker-compose.yml
+├── .env                    # CF_DNS_API_TOKEN (chmod 600)
+├── config/
+│   ├── traefik.yml         # static: entrypoints, providers, certresolver, logs
+│   └── dynamic/            # file provider, reloads on save
+│       ├── middlewares.yml # secure-headers
+│       ├── dashboard.yml   # traefik-pi.home.capilabs.dev -> api@internal
+│       └── upsnap.yml      # upsnap.home.capilabs.dev -> 192.168.10.2:8090 (from the repo)
+├── certs/acme.json         # chmod 600
+└── logs/                   # traefik.log, access.log
+```
+
+The static config copies Dokploy's Traefik on `docker-dev-1`: the same entrypoints (`web`,
+`websecure` with HTTP/3) and the same `cloudflare` resolver. Labels and file-provider routes written
+for `docker-dev-1` work here; only the Docker network differs (`proxy`, not `dokploy-network`).
+TODO: diff against the live `/etc/dokploy/traefik/traefik.yml` on `docker-dev-1`, which isn't in the repo.
+
+The resolver part of `config/traefik.yml`:
+
+```yaml
+certificatesResolvers:
+  cloudflare:
+    acme:
+      storage: /certs/acme.json
+      dnsChallenge:
+        provider: cloudflare
+        resolvers:
+          - "1.1.1.1:53"
+          - "1.0.0.1:53"
+        propagation:
+          delayBeforeChecks: 60s
+          disableChecks: true
+```
+
+`storage` must be an absolute path **inside the container** on a mounted volume (`./certs` →
+`/certs`). On 2026-12-19 every route on the Pi (`dashboard`, `technitium-*`, `kvm-local`,
+`upsnap-local`) served Traefik's self-signed default certificate, because the resolvers pointed at
+files that didn't exist in the container:
+
+```
+ERR The ACME resolve is skipped ... open /config/certs/acme.json: no such file or directory resolver=cloudflare
+ERR Router uses a nonexistent certificate resolver certificateResolver=cloudflare routerName=upsnap-local@file
+```
+
+After the path was fixed the `cloudflare` resolver issued `upsnap.home.capilabs.dev` within a
+minute. TODO: record the `storage:` value that fixed it.
+
+`config/traefik.yml` also had a second resolver, `letsencrypt` (HTTP-01 on `web`, copied from
+Dokploy's config), referenced on line 18 as `certResolver: letsencrypt` (TODO: confirm it's the
+`websecure` entrypoint's default `http.tls.certResolver`, as in Dokploy's config). Its
+storage file doesn't exist either, so it logs `The ACME resolve is skipped ... resolver=letsencrypt`
+and `HTTP challenge is not enabled ... acme-http@internal`. It can't work for `home.capilabs.dev`
+names anyway: HTTP-01 needs Let's Encrypt to reach the Pi on port 80 from the internet. The plan is
+to set line 18 to `cloudflare` and delete the `letsencrypt` block:
+
+```bash
+cd ~/docker/traefik
+cp config/traefik.yml config/traefik.yml.bak
+grep -rn 'letsencrypt' config/                                     # only traefik.yml
+sed -i '18s/certResolver: letsencrypt/certResolver: cloudflare/' config/traefik.yml
+nano +31 config/traefik.yml                                        # delete the letsencrypt: block
+docker compose restart traefik
+sleep 10 && sudo tail -20 logs/traefik.log | grep -E 'ERR|WRN'     # expect nothing
+```
+
+TODO: record whether this was done. Both resolvers use Let's Encrypt as the CA; they only differ in
+the challenge (`cloudflare` = DNS-01, works for LAN-only names; `letsencrypt` = HTTP-01, needs
+port 80 open from the internet).
+
+Check the resolvers and the certificates:
+
+```bash
+sudo grep -iE 'acme|resolver|certificate' ~/docker/traefik/logs/traefik.log | tail -20
+for h in upsnap traefik-pi dns kvm; do
+  printf '%-12s ' $h
+  echo | openssl s_client -connect 192.168.10.2:443 -servername $h.home.capilabs.dev 2>/dev/null \
+    | openssl x509 -noout -issuer 2>/dev/null || echo "no cert"
+done                                                               # all Let's Encrypt
+```
+
+`disableChecks` is required: without it the first certificate failed with
+`recursive nameservers: NS 1.1.1.1:53 did not return the expected TXT record` (see
+[gotchas](../gotchas.md#raspberry-pi)). Let's Encrypt validates against Cloudflare's nameservers,
+so Traefik's own pre-check isn't needed.
+
+App labels follow the [local-only pattern](dokploy-swarm.md#traefik-labels) with the Pi's network,
+plus a Technitium A record for the app's name → `192.168.10.2`:
+
+```yaml
+labels:
+  - traefik.enable=true
+  - traefik.docker.network=proxy
+  - traefik.http.routers.<name>-local.rule=Host(`<name>.home.capilabs.dev`)
+  - traefik.http.routers.<name>-local.entrypoints=websecure
+  - traefik.http.routers.<name>-local.tls.certresolver=cloudflare
+  - traefik.http.routers.<name>-local.service=<name>
+  - traefik.http.services.<name>.loadbalancer.server.port=<port>
+networks:
+  proxy:
+    external: true
+```
+
+| You edit | Then |
+|---|---|
+| `config/dynamic/*.yml` | nothing, it reloads |
+| `config/traefik.yml` | `docker compose restart traefik` |
+| `docker-compose.yml` or `.env` | `docker compose up -d` |
+
+A host-network container (like [UpSnap](#upsnap)) isn't on `proxy`, so labels can't reach it. Use a
+file route in `config/dynamic/` pointing at `http://192.168.10.2:<port>` instead.
+
+Check from the Pi. The Pi's own DNS is public (`1.1.1.1`, `8.8.8.8`), so `home.capilabs.dev` names
+resolve to Cloudflare there: force the address. `curl -I` gets `405` from the dashboard (no `HEAD`);
+use a `GET`:
+
+```bash
+curl -sS -L -o /dev/null -w '%{http_code}\n' \
+  --resolve traefik-pi.home.capilabs.dev:443:192.168.10.2 \
+  https://traefik-pi.home.capilabs.dev/dashboard/        # 200
+echo | openssl s_client -connect 192.168.10.2:443 -servername traefik-pi.home.capilabs.dev 2>/dev/null \
+  | openssl x509 -noout -issuer -dates                    # Let's Encrypt
+```
+
+## UpSnap
+
+[UpSnap](../services/upsnap.md) (Wake-on-LAN and SSH shutdown for the Proxmox nodes) runs here
+since 2026-12-19, moved from Dokploy on `docker-dev-1`, so it keeps working while the cluster is
+off and can wake `pvemaster1` too.
+
+| Item | Detail |
+|---|---|
+| Folder | `~/docker/upsnap/` (`compose.yml`, `.env`, `data/`, `ssh/`), from `pi-1/docker/upsnap/` in the repo |
+| Network | `network_mode: host`, `192.168.10.2:8090` |
+| URL | `https://upsnap.home.capilabs.dev`, route `config/dynamic/upsnap.yml` in Traefik |
+| Wake path | broadcast `192.168.10.255` → MikroTik `ether7` → `ether8` → SODOLA ports 1–3 (access VLAN 10) |
 
 ## Next steps
 

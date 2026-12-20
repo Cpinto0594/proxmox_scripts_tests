@@ -16,6 +16,7 @@ nav = [
   ] },
   { "Platforms" = [
     { "Proxmox" = "platforms/proxmox.md" },
+    { "Proxmox replication + HA" = "platforms/proxmox-replication-ha.md" },
     { "Kubernetes" = "platforms/kubernetes.md" },
     { "Dokploy / Swarm" = "platforms/dokploy-swarm.md" },
     { "Raspberry Pi (pi-1)" = "platforms/pi-1.md" },
