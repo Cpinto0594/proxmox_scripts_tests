@@ -6,6 +6,31 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-20 — Dockge compose for pi-1 (stacks UI)
+
+**What:** wrote a Docker Compose stack for [Dockge](services/dockge.md) on
+[`pi-1`](platforms/pi-1.md#dockge): one container that manages the existing stacks in `~/docker/`
+in place (`DOCKGE_STACKS_DIR=/home/carlosp/docker`, mounted at the same path inside the container).
+Routed by the Pi's Traefik at `dockge.home.capilabs.dev` (labels, `secure-headers@file`), with
+`127.0.0.1:5001` as an SSH-tunnel fallback for when Traefik is down. Not deployed yet.
+
+**Why:** a UI to manage the Pi's containers without SSH. Dokploy was ruled out for the Pi: it adds
+Postgres, Redis, Docker Swarm and its own Traefik on 80/443 (already used by the Pi's Traefik) to the
+DNS Primary, and as a remote server of the Dokploy on `docker-dev-1` it can't manage the Pi while
+the cluster is off. Dockge has no database and leaves the compose files where they are.
+
+**Files:** `pi-1/docker/dockge/compose.yml`, `pi-1/docker/dockge/.env.sample` (new),
+`docs-zensical/docs/services/dockge.md` (new), `docs-zensical/zensical.toml`,
+`docs-zensical/docs/platforms/pi-1.md`, `docs-zensical/docs/services/README.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Deploy, Technitium record, admin user, check the existing stacks show as running, pin the
+  version ([open items](open-items.md)).
+
+---
+
 ## 2026-12-19 — UpSnap moved from Dokploy to pi-1; Wake-on-LAN on VLAN 10; pi-1 Traefik resolver fix
 
 **What:**

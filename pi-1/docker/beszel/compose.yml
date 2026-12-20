@@ -1,0 +1,104 @@
+# Beszel on pi-1 — hub + agent, independent of the Proxmox cluster
+# Target: pi-1 (Raspberry Pi 5, 192.168.10.2), plain Docker Compose in ~/docker/beszel/ (not Dokploy).
+#
+# A separate install from the Swarm Beszel (dokploy/compose-files/projects/homelab/beszel/,
+# beszel.home.capilabs.dev): its own hub, data, users and alerts, so dashboards and alerts keep
+# working while the cluster is off. Login is Beszel's own (email + password), not authentik
+# (authentik runs on the cluster).
+#
+#   beszel-hub    UI at ${LOCAL_DOMAIN} through the Pi's Traefik. Also published on
+#                 127.0.0.1:${HUB_LOOPBACK_PORT} for the agent only (8090 on the VLAN 10 address is UpSnap).
+#   beszel-agent  host networking (real NIC stats). Talks to the hub over a unix socket in ./socket
+#                 and a WebSocket to the loopback port; nothing listens on the network.
+#
+# First deploy on pi-1:
+#   mkdir -p ~/docker/beszel/{hub_data,agent_data,socket}
+#   sudo mkdir -p /mnt/sdcard/.beszel            # only if the microSD is mounted at /mnt/sdcard
+#   cp .env.sample .env && chmod 600 .env
+#   docker compose up -d beszel-hub               # hub only, the agent needs KEY/TOKEN first
+#   # Technitium A record ${LOCAL_DOMAIN} -> 192.168.10.2, open it, create the admin user
+#   # Add System → name "pi-1", host/IP "/beszel_socket/beszel.sock" → copy KEY and TOKEN into .env
+#   docker compose up -d && docker compose logs -f beszel-agent
+
+services:
+  beszel-hub:
+    image: henrygd/beszel:0.19.0 # keep the agent on the same version
+    container_name: beszel-hub
+    restart: unless-stopped
+
+    environment:
+      APP_URL: https://${LOCAL_DOMAIN}   # links in alert notifications
+
+    volumes:
+      - ./hub_data:/beszel_data
+      - ./socket:/beszel_socket
+
+    ports:
+      - "127.0.0.1:${HUB_LOOPBACK_PORT}:8090"   # agent → hub WebSocket, not reachable from the LAN
+
+    networks:
+      - proxy
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.beszel-pi-local.rule=Host(`${LOCAL_DOMAIN}`)
+      - traefik.http.routers.beszel-pi-local.entrypoints=websecure
+      - traefik.http.routers.beszel-pi-local.tls.certresolver=cloudflare
+      - traefik.http.routers.beszel-pi-local.service=beszel-pi
+      - traefik.http.services.beszel-pi.loadbalancer.server.port=8090
+
+    # Memory limits are ignored until cgroup_enable=memory is set on the Pi (see pi-1 docs → Docker).
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
+  beszel-agent:
+    image: henrygd/beszel-agent:0.19.0 # same version as the hub
+    container_name: beszel-agent
+    restart: unless-stopped
+    network_mode: host
+
+    environment:
+      LISTEN: /beszel_socket/beszel.sock          # the hub connects here (system host = this path)
+      HUB_URL: http://127.0.0.1:${HUB_LOOPBACK_PORT}
+      KEY: ${KEY}
+      TOKEN: ${TOKEN}
+
+    volumes:
+      - ./agent_data:/var/lib/beszel-agent
+      - ./socket:/beszel_socket
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # per-container stats
+      # Extra disk: microSD usage shows up as "sdcard". The NVMe (root) is shown by default.
+      - /mnt/sdcard/.beszel:/extra-filesystems/sdcard:ro
+
+    # S.M.A.R.T. for the NVMe boot drive.
+    # TODO: confirm the NVMe health shows in the hub; if not, check the Beszel docs for the
+    # SMART setup of this agent version and adjust (or drop these lines).
+    devices:
+      - /dev/nvme0:/dev/nvme0
+    cap_add:
+      - SYS_RAWIO
+      - SYS_ADMIN
+
+    depends_on:
+      - beszel-hub
+
+    healthcheck:
+      test: ["CMD", "/agent", "health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+          cpus: "0.2"
+
+networks:
+  proxy:
+    external: true

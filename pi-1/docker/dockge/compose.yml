@@ -1,0 +1,68 @@
+# Dockge on pi-1 — web UI for the Pi's Docker Compose stacks
+# Target: pi-1 (Raspberry Pi 5, 192.168.10.2), plain Docker Compose in ~/docker/dockge/ (not Dokploy).
+#
+# Manages every folder in ~/docker/ that has a compose file (traefik, upsnap, beszel, dozzle,
+# uptime-kuma, ...) as a "stack": edit compose.yml / .env, up, down, restart, pull, logs.
+# It doesn't move or convert anything: `docker compose` from the shell keeps working on the same files.
+# Works while the Proxmox cluster is off, so it uses Dockge's own login (created on first open),
+# not authentik (authentik runs on the cluster).
+#
+# STACKS_DIR must be an absolute path and is mounted at the SAME path inside the container.
+# Dockge runs `docker compose` in there, and the Docker daemon resolves relative bind mounts
+# (./data, ./config, ...) against that path on the host. A different path inside = wrong mounts.
+# Don't use ~ or $HOME: compose doesn't expand ~, and $HOME is /root when Dockge redeploys itself.
+#
+# Mounts docker.sock: anyone who can log in to Dockge is root on pi-1. Local only (no tunnel route).
+#
+# Before the first deploy on pi-1:
+#   mkdir -p ~/docker/dockge/data && cp .env.sample .env
+#   ss -ltnp | grep 5001                         # loopback port must be free
+#   Technitium A record: ${LOCAL_DOMAIN} -> 192.168.10.2 (pi-1's Traefik)
+#   docker compose up -d
+#   Open https://${LOCAL_DOMAIN} at once and create the admin user (the first visitor gets it).
+#
+# If Traefik is down (or was stopped from Dockge), reach the UI through an SSH tunnel:
+#   ssh -L 5001:127.0.0.1:5001 carlosp@192.168.10.2   then open http://localhost:5001
+
+services:
+  dockge:
+    image: louislam/dockge:1 # major-version tag, multi-arch (arm64 on the Pi); pin 1.x once confirmed
+    container_name: dockge
+    restart: unless-stopped
+
+    environment:
+      DOCKGE_STACKS_DIR: ${STACKS_DIR}
+      DOCKGE_ENABLE_CONSOLE: "false"   # "true" adds a root shell in the UI; keep off
+      TZ: ${TZ}
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/app/data
+      - ${STACKS_DIR}:${STACKS_DIR}    # same path inside and out, see the header
+
+    ports:
+      - "127.0.0.1:${DOCKGE_LOOPBACK_PORT}:5001"   # SSH-tunnel fallback only, not reachable from the LAN
+
+    networks:
+      - proxy
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.dockge-pi-local.rule=Host(`${LOCAL_DOMAIN}`)
+      - traefik.http.routers.dockge-pi-local.entrypoints=websecure
+      - traefik.http.routers.dockge-pi-local.tls.certresolver=cloudflare
+      - traefik.http.routers.dockge-pi-local.middlewares=secure-headers@file
+      - traefik.http.routers.dockge-pi-local.service=dockge-pi
+      - traefik.http.services.dockge-pi.loadbalancer.server.port=5001
+
+    # Memory limits are ignored until cgroup_enable=memory is set on the Pi (see pi-1 docs → Docker).
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+
+networks:
+  proxy:
+    external: true

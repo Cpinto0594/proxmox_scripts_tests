@@ -604,6 +604,20 @@ off and can wake `pvemaster1` too.
 | URL | `https://upsnap.home.capilabs.dev`, route `config/dynamic/upsnap.yml` in Traefik |
 | Wake path | broadcast `192.168.10.255` → MikroTik `ether7` → `ether8` → SODOLA ports 1–3 (access VLAN 10) |
 
+## Dockge
+
+[Dockge](../services/dockge.md) is the web UI for the stacks in `~/docker/`. Compose file written
+2026-12-20, **not deployed yet**. Chosen over Dokploy, which would add Postgres, Redis, Swarm and a
+second Traefik on 80/443 to the DNS server (see [why](../services/dockge.md#why-dockge-not-dokploy)).
+
+| Item | Detail |
+|---|---|
+| Folder | `~/docker/dockge/` (`compose.yml`, `.env`, `data/`), from `pi-1/docker/dockge/` in the repo |
+| Stacks dir | `/home/carlosp/docker`, mounted at the same path in the container |
+| URL | `https://dockge.home.capilabs.dev` (Traefik labels); fallback `ssh -L 5001:127.0.0.1:5001 carlosp@192.168.10.2` |
+
+Edits made in the UI change only the Pi's copy: copy them back to `pi-1/docker/<stack>/` and commit.
+
 ## Next steps
 
 1. Soak test: a few cold boots, then check `dmesg` for NVMe errors.

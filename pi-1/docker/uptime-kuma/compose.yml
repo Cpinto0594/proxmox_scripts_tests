@@ -1,0 +1,62 @@
+# Uptime Kuma — uptime checks and Slack alerts for the homelab
+# Target: pi-1 (Raspberry Pi 5, 192.168.10.2), plain Docker Compose in ~/docker/uptime-kuma/ (not Dokploy).
+# Runs outside the Proxmox cluster so it can still report the cluster being down.
+#
+# First start: the setup wizard asks for a database. Pick **SQLite** (data stays in ./data on the
+# NVMe). Don't use the Patroni Postgres / any DB that lives on Proxmox: it would go down together
+# with the things Kuma is meant to report.
+#
+# Before the first deploy on pi-1:
+#   mkdir -p ~/docker/uptime-kuma/data && cp .env.sample .env
+#   Technitium A record: ${LOCAL_DOMAIN} -> 192.168.10.2 (pi-1's Traefik)
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2 # pin an exact 2.x tag once you've confirmed it works
+    container_name: uptime-kuma
+    restart: unless-stopped
+
+    environment:
+      TZ: ${TZ}
+
+    # Resolve *.home.capilabs.dev through Technitium (pi-1 itself, then LXC 108, LXC 101).
+    # The Pi's own resolvers are public, which answer home.capilabs.dev names with Cloudflare.
+    dns:
+      - 192.168.10.2
+      - 192.168.10.3
+      - 192.168.10.4
+
+    volumes:
+      - ./data:/app/data
+      # Docker container monitors for the stacks on pi-1 (Technitium, UpSnap, Traefik, Beszel agent).
+      # :ro only stops the socket file being replaced, not API writes: this is still root-equivalent
+      # on the Pi. Remove it if you don't use "Docker Container" monitors.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+    # Direct fallback so the UI is still reachable if Traefik on the Pi is broken.
+    # LAN / Tailscale only, bound to the VLAN 10 address.
+    ports:
+      - "${KUMA_FALLBACK_LISTEN}:3001"
+
+    networks:
+      - proxy
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.uptime-kuma-local.rule=Host(`${LOCAL_DOMAIN}`)
+      - traefik.http.routers.uptime-kuma-local.entrypoints=websecure
+      - traefik.http.routers.uptime-kuma-local.tls.certresolver=cloudflare
+      - traefik.http.routers.uptime-kuma-local.service=uptime-kuma
+      - traefik.http.services.uptime-kuma.loadbalancer.server.port=3001
+
+    # Memory limit is ignored until cgroup_enable=memory is set on the Pi (see pi-1 docs → Docker).
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+
+networks:
+  proxy:
+    external: true

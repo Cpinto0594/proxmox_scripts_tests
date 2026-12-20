@@ -32,6 +32,7 @@ nav = [
       { "Beszel (monitoring)" = "services/beszel.md" },
       { "Cloudflare Tunnel" = "services/cloudflared.md" },
       { "Databasus (backups)" = "services/databasus.md" },
+      { "Dockge (pi-1 stacks UI)" = "services/dockge.md" },
       { "Docs site" = "services/docs-site.md" },
       { "Dozzle (logs)" = "services/dozzle.md" },
       { "Forgejo (Git + CI)" = "services/forgejo.md" },

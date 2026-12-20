@@ -1,0 +1,65 @@
+# Dozzle on pi-1 — log dashboard for the Pi's containers
+# Target: pi-1 (Raspberry Pi 5, 192.168.10.2), plain Docker Compose in ~/docker/dozzle/ (not Dokploy).
+#
+# UI at ${LOCAL_DOMAIN}, reads the local Docker socket. Works while the Proxmox cluster is off, so it
+# uses Dozzle's own login (users.yml), not authentik (authentik runs on the cluster).
+#
+# Not connected to the Swarm Dozzle (dozzle.home.capilabs.dev). To show the Pi's logs there later,
+# add a `dozzle agent` service here (port 7007 on 192.168.10.2) and set DOZZLE_REMOTE_AGENT in the
+# Swarm Dozzle's Dokploy environment.
+#
+# Before the first deploy on pi-1:
+#   mkdir -p ~/docker/dozzle/data && cp .env.sample .env
+#   # admin login; password from infisical:/homelab/dozzle-pi/admin-password (TODO: create it)
+#   docker run --rm amir20/dozzle:latest generate admin --password "$DOZZLE_PW" \
+#     --email admin@home.capilabs.dev --name "Admin" > ~/docker/dozzle/data/users.yml
+#   chmod 600 ~/docker/dozzle/data/users.yml
+#   Technitium A record: ${LOCAL_DOMAIN} -> 192.168.10.2 (pi-1's Traefik)
+
+services:
+  dozzle:
+    image: amir20/dozzle:latest # pin a version tag once you've confirmed it works
+    container_name: dozzle
+    restart: unless-stopped
+
+    environment:
+      DOZZLE_HOSTNAME: ${DOZZLE_HOSTNAME}
+      DOZZLE_AUTH_PROVIDER: simple         # reads /data/users.yml
+      DOZZLE_AUTH_TTL: 48h
+      DOZZLE_NO_ANALYTICS: "true"
+      DOZZLE_ENABLE_ACTIONS: "false"       # set "true" to allow start/stop/restart from the UI
+      DOZZLE_LEVEL: info
+
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./data:/data
+
+    networks:
+      - proxy
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.dozzle-pi-local.rule=Host(`${LOCAL_DOMAIN}`)
+      - traefik.http.routers.dozzle-pi-local.entrypoints=websecure
+      - traefik.http.routers.dozzle-pi-local.tls.certresolver=cloudflare
+      - traefik.http.routers.dozzle-pi-local.service=dozzle-pi
+      - traefik.http.services.dozzle-pi.loadbalancer.server.port=8080
+
+    healthcheck:
+      test: ["CMD", "/dozzle", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+    # Memory limits are ignored until cgroup_enable=memory is set on the Pi (see pi-1 docs → Docker).
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
+networks:
+  proxy:
+    external: true
