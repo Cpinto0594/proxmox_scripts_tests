@@ -394,11 +394,11 @@ To build a cluster (web console → Administration → Cluster):
 
 | Role | Server | Console | Zones |
 |---|---|---|---|
-Since 2026-12-18 (see [pi-1 → DNS migration](../platforms/pi-1.md#dns-migration)):
+Since 2026-12-18 (see [pi-1 → DNS migration](../pi-1/dns.md#dns-migration)):
 
 | Role | Server | Console | Zones |
 |---|---|---|---|
-| **Primary** | [`pi-1`](../platforms/pi-1.md) (Raspberry Pi 5, native install), `192.168.10.2` | `dns1.home.capilabs.dev` | Read/write — make every change here |
+| **Primary** | [`pi-1`](../pi-1/README.md) (Raspberry Pi 5, native install), `192.168.10.2` | `dns1.home.capilabs.dev` | Read/write — make every change here |
 | **Secondary** | LXC 108 on `pvemaster1`, `192.168.10.3` (the Primary until 2026-12-18) | `dns2.home.capilabs.dev` | Read-only replica |
 | **Secondary** | LXC 101 on `pvenode1`, `192.168.10.4` | `dns3.home.capilabs.dev` | Read-only replica |
 

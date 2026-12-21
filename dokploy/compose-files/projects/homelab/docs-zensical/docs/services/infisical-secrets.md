@@ -109,7 +109,7 @@ TODO: confirm whether the UGOS admin account and `wol_user` are the same account
 | Secret | Used in | Env var | Infisical path | Status | Stored |
 |---|---|---|---|---|---|
 | `carlosp` sudo password | `pi-1` OS | — | `infisical:/homelab/pi-1/carlosp-password` | new | ☐ |
-| Cloudflare DNS API token (Pi's Traefik) | `~/docker/traefik/.env`, `cloudflare` certresolver | `CF_DNS_API_TOKEN` | `infisical:/homelab/traefik-pi/cf-dns-api-token` | new (TODO on [pi-1](../platforms/pi-1.md#traefik)) | ☐ |
+| Cloudflare DNS API token (Pi's Traefik) | `~/docker/traefik/.env`, `cloudflare` certresolver | `CF_DNS_API_TOKEN` | `infisical:/homelab/traefik-pi/cf-dns-api-token` | new (TODO on [pi-1](../pi-1/traefik.md)) | ☐ |
 | Technitium `admin` password | Technitium cluster console (Primary on `pi-1`, also LXC 108 / 101) | `DNS_ADMIN_PASSWORD` / `ADMIN_PASSWORD` | `infisical:/homelab/technitium/admin-password` | in docs | ☐ |
 | Technitium API token | Backup / update API calls, see [Technitium](technitium-dns-lxc.md) | `TOKEN` | `infisical:/homelab/technitium/api-token` | new | ☐ |
 | Technitium LXC `root` password | LXC 108, LXC 101 (OS shell) | `ROOT_PASSWORD` | `infisical:/homelab/technitium/lxc-root-password` | in docs | ☐ |

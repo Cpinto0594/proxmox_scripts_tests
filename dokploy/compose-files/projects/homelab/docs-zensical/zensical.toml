@@ -20,21 +20,32 @@ nav = [
     { "Proxmox replication + HA" = "platforms/proxmox-replication-ha.md" },
     { "Kubernetes" = "platforms/kubernetes.md" },
     { "Dokploy / Swarm" = "platforms/dokploy-swarm.md" },
-    { "Raspberry Pi (pi-1)" = "platforms/pi-1.md" },
     { "NAS (UGREEN DXP2800)" = "platforms/nas.md" },
     { "Database Clusters" = [
       { "PG Patroni Cluster" = "services/patroni-cluster-guide.md" },
     ] },
   ] },
+  { "Raspberry Pi (pi-1)" = [
+    "pi-1/README.md",
+    { "Hardware and OS" = "pi-1/hardware.md" },
+    { "Network and remote access" = "pi-1/network.md" },
+    { "DNS (Technitium Primary)" = "pi-1/dns.md" },
+    { "Docker" = "pi-1/docker.md" },
+    { "Traefik" = "pi-1/traefik.md" },
+    { "Beszel (pi-1)" = "pi-1/beszel.md" },
+    { "Dozzle (pi-1)" = "pi-1/dozzle.md" },
+    { "Dockge (stacks UI)" = "services/dockge.md" },
+    { "UpSnap (Wake-on-LAN)" = "services/upsnap.md" },
+  ] },
   { "Services" = [
     "services/README.md",
     # One entry per running app (from dokploy/compose-files/projects/homelab/*). Alphabetical.
+    # Apps that run only on pi-1 (Dockge, UpSnap) are in the "Raspberry Pi (pi-1)" section.
     { "Apps" = [
       { "authentik (SSO)" = "services/authentik.md" },
       { "Beszel (monitoring)" = "services/beszel.md" },
       { "Cloudflare Tunnel" = "services/cloudflared.md" },
       { "Databasus (backups)" = "services/databasus.md" },
-      { "Dockge (pi-1 stacks UI)" = "services/dockge.md" },
       { "Docs site" = "services/docs-site.md" },
       { "Dozzle (logs)" = "services/dozzle.md" },
       { "Forgejo (Git + CI)" = "services/forgejo.md" },
@@ -43,7 +54,6 @@ nav = [
       { "Technitium DNS (LXC)" = "services/technitium-dns-lxc.md" },
       { "Technitium DNS VIP (keepalived)" = "services/technitium-dns-ha.md" },
       { "Termix (web SSH)" = "services/termix.md" },
-      { "UpSnap (Wake-on-LAN)" = "services/upsnap.md" },
     ] },
     { "authentik forward auth" = "services/authentik-forward-auth.md" },
     { "Secrets inventory (Infisical)" = "services/infisical-secrets.md" },

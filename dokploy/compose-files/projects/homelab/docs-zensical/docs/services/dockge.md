@@ -1,13 +1,13 @@
 # Dockge (pi-1 stacks UI)
 
-Web UI for the Docker Compose stacks on [`pi-1`](../platforms/pi-1.md). It manages the folders
+Web UI for the Docker Compose stacks on [`pi-1`](../pi-1/README.md). It manages the folders
 already in `~/docker/` (Traefik, UpSnap, Beszel, Dozzle, Uptime Kuma) in place. Nothing is moved or
 converted, so `docker compose` from the shell keeps working on the same files.
 
 | | |
 |---|---|
 | Compose | `pi-1/docker/dockge/compose.yml` (+ `.env.sample`) → `~/docker/dockge/` on `pi-1` |
-| Deploy | Plain Docker Compose on [`pi-1`](../platforms/pi-1.md) (not Dokploy), `docker compose up -d` |
+| Deploy | Plain Docker Compose on [`pi-1`](../pi-1/README.md) (not Dokploy), `docker compose up -d` |
 | Node | `pi-1` (Raspberry Pi 5, `192.168.10.2`, VLAN 10) |
 | Image | `louislam/dockge:1.5.0` (pinned 2026-12-20, multi-arch, arm64 on the Pi) |
 | Stacks dir | `/home/carlosp/docker` (`STACKS_DIR` in `.env`), mounted at the same path inside the container |
@@ -26,7 +26,7 @@ converted, so `docker compose` from the shell keeps working on the same files.
 monitoring). Dokploy was considered and ruled out on 2026-12-20:
 
 - It brings Postgres, Redis and Docker Swarm (`docker swarm init`) onto the DNS server.
-- It installs its own Traefik on 80/443, which the Pi's [Traefik](../platforms/pi-1.md#traefik) already uses.
+- It installs its own Traefik on 80/443, which the Pi's [Traefik](../pi-1/traefik.md) already uses.
 - Adding the Pi as a remote server of the Dokploy on `docker-dev-1` puts the control plane on the
   cluster, so the Pi can't be managed while the cluster is down.
 
@@ -95,7 +95,7 @@ curl -sI --resolve dockge.home.capilabs.dev:443:192.168.10.2 https://dockge.home
 - **docker.sock = root.** Anyone who can log in is root on `pi-1`. Keep it local only (no tunnel
   route), and keep `DOCKGE_ENABLE_CONSOLE=false` (it adds a shell to the UI).
 - **No memory limit yet.** The 512 MB limit is ignored until `cgroup_enable=memory` is set, see
-  [pi-1 → Docker](../platforms/pi-1.md#docker).
+  [pi-1 → Docker](../pi-1/docker.md).
 
 ## Access when Traefik is down
 

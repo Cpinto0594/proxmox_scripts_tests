@@ -96,7 +96,7 @@ add bridge=bridge interface=ether4 pvid=1  comment="pvenode2 - trunk"
 add bridge=bridge interface=ether5 pvid=20 comment="UGREEN DXP2800 NAS - access VLAN20"
 ```
 
-`ether7` was changed later for `pi-1` (2026-12-18), see [pi-1 → Switch port](../platforms/pi-1.md#switch-port-mikrotik-ether7):
+`ether7` was changed later for `pi-1` (2026-12-18), see [pi-1 → Switch port](../pi-1/network.md#switch-port-mikrotik-ether7):
 
 ```bash
 /interface bridge port set [find interface=ether7] pvid=10 frame-types=admit-only-untagged-and-priority-tagged

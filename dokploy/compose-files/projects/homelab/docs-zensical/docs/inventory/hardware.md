@@ -7,12 +7,12 @@
 | `pvemaster1` | HP Elite Mini 800 G9 | i7-12700T (12C/20T) | 32 GB DDR5-4800 (2× 16 GB, second module added 2026-11-27) | Proxmox node |
 | `pvenode1` | Dell OptiPlex Micro 7010 | i5-13500T | 32 GB DDR4-3200 | Proxmox node |
 | `pvenode2` | HP Pro Mini 400 G9 | i5-13500T | 2× 16 GB DDR4 (31 GB usable, dmidecode reports 2667 MT/s) | Proxmox node |
-| `pi-1` | Raspberry Pi 5 rev 1.1 | Broadcom BCM2712 (4× Cortex-A76) | 8 GB | Management node outside the cluster (DNS, Tailscale, NUT, Uptime Kuma; planned). See [pi-1](../platforms/pi-1.md) |
+| `pi-1` | Raspberry Pi 5 rev 1.1 | Broadcom BCM2712 (4× Cortex-A76) | 8 GB | Management node outside the cluster (DNS, Tailscale, NUT, Uptime Kuma; planned). See [pi-1](../pi-1/README.md) |
 
 - **Hardware swap:** `pvemaster1` is new hardware running the cloned disk of the old `pvemaster1`. The old machine is now `pvenode2`. See the [hardware swap note](ip-plan.md#proxmox-hosts).
 - **RAM:** all three nodes now have 32 GB. `pvemaster1` got its second 16 GB module on 2026-11-27 (it had 16 GB since the hardware swap). TODO: confirm usable RAM and speed on the host (`free -g`, `dmidecode -t memory`). See [capacity and placement](../platforms/proxmox.md#capacity-and-placement).
 - **Long term:** replace the mini PCs with real servers (still evaluating).
-- **`pi-1`:** boots from an ADATA LEGEND 710 NVMe (238.5 GB) on a GeeekPi P33 M.2 PoE+ HAT, plus a ~238 GB microSD for backups. Powered by a CanaKit 45 W USB-C supply (never USB-C and PoE together). Wired `eth0`, `192.168.10.4` (VLAN 10), MAC `98:fe:54:19:79:69`, MikroTik `ether7`. TODO: whether it's on the UPS. Full build: [Raspberry Pi (pi-1)](../platforms/pi-1.md).
+- **`pi-1`:** boots from an ADATA LEGEND 710 NVMe (238.5 GB) on a GeeekPi P33 M.2 PoE+ HAT, plus a ~238 GB microSD for backups. Powered by a CanaKit 45 W USB-C supply (never USB-C and PoE together). Wired `eth0`, `192.168.10.4` (VLAN 10), MAC `98:fe:54:19:79:69`, MikroTik `ether7`. TODO: whether it's on the UPS. Full build: [Raspberry Pi (pi-1)](../pi-1/README.md).
 
 ### Network interfaces
 
@@ -75,7 +75,7 @@ VLAN 1 (`192.168.1.0/24`) isn't advertised on Tailscale (see [subnet routes](ip-
 
 | Device | Details |
 |---|---|
-| Forza BT-601 UPS | 600 VA, manual shutdown. Est. ~15–25 min at 60–120 W load. TODO: automated shutdown, planned with NUT on [`pi-1`](../platforms/pi-1.md) (check the UPS has a USB data port NUT supports) |
+| Forza BT-601 UPS | 600 VA, manual shutdown. Est. ~15–25 min at 60–120 W load. TODO: automated shutdown, planned with NUT on [`pi-1`](../pi-1/README.md) (check the UPS has a USB data port NUT supports) |
 
 Utility: Air-e, ~900 COP/kWh. Full stack estimated at ~60 kWh/month.
 
@@ -96,7 +96,7 @@ Source: `/interface bridge port print` and `/interface bridge vlan print` (check
 | ether4 | `pvenode2` (HP Pro Mini), trunk | 1 | 1 | 10, 20, 30, 40 | Up |
 | ether5 | UGREEN DXP2800 NAS, access | 20 | 20 | — | Up |
 | ether6 | Unused (defconf) | 1 | — | — | Down |
-| ether7 | [`pi-1`](../platforms/pi-1.md) (Raspberry Pi 5), access (2026-12-18). Comment `pi-1 (Raspberry Pi 5) - access VLAN 10` | 10 | 10 | — | Up |
+| ether7 | [`pi-1`](../pi-1/README.md) (Raspberry Pi 5), access (2026-12-18). Comment `pi-1 (Raspberry Pi 5) - access VLAN 10` | 10 | 10 | — | Up |
 | ether8 | Uplink to SODOLA port 8, trunk (2026-11-27). VLAN 10 tagged for [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics) since 2026-12-19; VLAN 40 from the earlier setup | 1 | 1 | 10, 40 | Up |
 | sfp-sfpplus1–2 | Unused (defconf) | 1 | — | — | Down |
 
@@ -112,7 +112,7 @@ The bridge itself is tagged on VLANs 10, 20, 30, and 40, so the switch has an L3
 /interface bridge vlan set [find vlan-ids=40] tagged=bridge,ether2,ether3,ether4,ether8   # ether8 added 2026-11-27 (SODOLA uplink, WoL)
 ```
 
-`ether7` (2026-12-18) is an access port on VLAN 10 for [`pi-1`](../platforms/pi-1.md#switch-port-mikrotik-ether7):
+`ether7` (2026-12-18) is an access port on VLAN 10 for [`pi-1`](../pi-1/network.md#switch-port-mikrotik-ether7):
 
 ```
 /interface bridge port set [find interface=ether7] pvid=10 frame-types=admit-only-untagged-and-priority-tagged

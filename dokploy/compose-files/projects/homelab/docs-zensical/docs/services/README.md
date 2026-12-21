@@ -11,7 +11,7 @@ Everything running on the Docker nodes, from `docker ps`, `docker inspect` and `
 | Dokploy | `docker-dev-1` | Swarm service (Dokploy-managed) | v0.30.7 | — | 3000 | `/etc/dokploy`, volume `dokploy` |
 | Dokploy Postgres | `docker-dev-1` | Swarm service (Dokploy-managed) | Postgres 16 | — | — | volume `dokploy-postgres` |
 | Traefik (`dokploy-traefik`) | `docker-dev-1` | Container (Dokploy-managed) | v3.6.25 | — | 80, 443 (tcp+udp) | `/etc/dokploy/traefik/` (`traefik.yml`, `dynamic/`: `technitium.yml` (standby copy of `pi-1`'s), `authentik-fw.yml`) |
-| [Traefik (`traefik`)](../platforms/pi-1.md#traefik) | `pi-1` | Compose (plain Docker) | v3.6.25 | `traefik-pi.home…` | 80, 443 (tcp+udp), 8080 | `~/docker/traefik/` (`config/traefik.yml`, `config/dynamic/` incl. `upsnap.yml`, `certs/acme.json`), log `logs/traefik.log` |
+| [Traefik (`traefik`)](../pi-1/traefik.md) | `pi-1` | Compose (plain Docker) | v3.6.25 | `traefik-pi.home…` | 80, 443 (tcp+udp), 8080 | `~/docker/traefik/` (`config/traefik.yml`, `config/dynamic/` incl. `upsnap.yml`, `certs/acme.json`), log `logs/traefik.log` |
 | [cloudflared](cloudflared.md) | `docker-dev-1` | Compose · `local-infra-cloudflare-tunnel-e0cbqi` | `latest` | — | — | — |
 
 ## Homelab apps
@@ -30,8 +30,8 @@ Everything running on the Docker nodes, from `docker ps`, `docker inspect` and `
 | [Docs site](docs-site.md) | `docker-dev-1` | Compose · `homelab-zensical-l9cgdm` | built from repo | `docs.home.capilabs.dev` | — | — | This site. Local only |
 | [Termix](termix.md) | `docker-worker-1` | Swarm · TODO: stack name | `latest` | `ssh.home…` | — | `/mnt/docker-storage/termix` | Web SSH. TODO: confirm deployed (added after this snapshot) |
 | [Dockge](dockge.md) | `pi-1` | Compose (plain Docker) · `~/docker/dockge` | 1.5.0 | `dockge.home…` | `127.0.0.1:5001` (SSH-tunnel fallback) | `~/docker/dockge/data`; manages `~/docker/*` | Web UI for the Pi's compose stacks. Mounts `docker.sock`. Own login. Local only. Deployed 2026-12-20, `1.5.0` |
-| [Beszel (pi-1)](../platforms/pi-1.md#beszel) hub + agent | `pi-1` | Compose (plain Docker) · `~/docker/beszel` | 0.19.0 (agent `-alpine`) | `beszel-pi.home…` | `127.0.0.1:8091` (agent → hub) | `~/docker/beszel/{hub_data,agent_data,socket}` | Separate from the Swarm Beszel, works while the cluster is off. Own login. Agent on host network, `docker.sock` ro. Local only. Deployed 2026-12-20 |
-| [Dozzle (pi-1)](../platforms/pi-1.md#dozzle) | `pi-1` | Compose (plain Docker) · `~/docker/dozzle` | `latest` | `dozzle-pi.home…` | — | `~/docker/dozzle/data` (`users.yml`) | Log viewer for the Pi's containers. Own login (`simple`). Mounts `docker.sock` ro. Local only. Deployed 2026-12-20 |
+| [Beszel (pi-1)](../pi-1/beszel.md) hub + agent | `pi-1` | Compose (plain Docker) · `~/docker/beszel` | 0.19.0 (agent `-alpine`) | `beszel-pi.home…` | `127.0.0.1:8091` (agent → hub) | `~/docker/beszel/{hub_data,agent_data,socket}` | Separate from the Swarm Beszel, works while the cluster is off. Own login. Agent on host network, `docker.sock` ro. Local only. Deployed 2026-12-20 |
+| [Dozzle (pi-1)](../pi-1/dozzle.md) | `pi-1` | Compose (plain Docker) · `~/docker/dozzle` | `latest` | `dozzle-pi.home…` | — | `~/docker/dozzle/data` (`users.yml`) | Log viewer for the Pi's containers. Own login (`simple`). Mounts `docker.sock` ro. Local only. Deployed 2026-12-20 |
 | [UpSnap](upsnap.md) | `pi-1` | Compose (plain Docker, host network) · `~/docker/upsnap` | 5 | `upsnap.home…` | `192.168.10.2:8090` (host network) | `~/docker/upsnap/data`, `~/docker/upsnap/ssh` | Wake-on-LAN and SSH shutdown for the Proxmox nodes. Routed by `pi-1`'s Traefik file provider. Local only. Added 2026-11-27, shutdown 2026-12-02, moved from `docker-dev-1` (Dokploy) 2026-12-19 |
 
 ## tenant-os
@@ -49,7 +49,7 @@ Everything running on the Docker nodes, from `docker ps`, `docker inspect` and `
 
 | Service | Where | Address | Notes |
 |---|---|---|---|
-| Technitium DNS | Primary on [`pi-1`](../platforms/pi-1.md) (native); Secondaries LXC 108 on `pvemaster1` and LXC 101 (TODO: node) | `192.168.10.2` (Primary), `.3`, `.4` | Native install — [how to build one](technitium-dns-lxc.md) |
+| Technitium DNS | Primary on [`pi-1`](../pi-1/README.md) (native); Secondaries LXC 108 on `pvemaster1` and LXC 101 (TODO: node) | `192.168.10.2` (Primary), `.3`, `.4` | Native install — [how to build one](technitium-dns-lxc.md) |
 | PostgreSQL HA (Patroni + etcd + HAProxy + keepalived) | 3 VMs `pg1`–`pg3` on VLAN 40 (TODO: VM IDs / Proxmox hosts) | VIP `192.168.40.120:54321` (primary) | **Main Postgres cluster** — [build guide](patroni-cluster-guide.md). Used by authentik |
 | Headlamp | Kubernetes | MetalLB IP in `192.168.30.210–250` | Remote access via Tailscale (VLAN 30 route) |
 

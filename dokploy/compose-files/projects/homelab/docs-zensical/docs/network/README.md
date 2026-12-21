@@ -28,7 +28,7 @@ Installed directly on the host OS (not in containers) on every infrastructure no
 
 - **Proxmox hosts** (`pvemaster1`, `pvenode1`, `pvenode2`) — admin access, and they advertise the VLAN subnet routes for remote access.
 - **Swarm nodes** (`docker-dev-1`, `docker-worker-1`) — admin access. No `ufw` on `docker-dev-1`.
-- **Planned: [`pi-1`](../platforms/pi-1.md)** (Raspberry Pi 5, `192.168.10.2`) — subnet router that keeps remote access working while the Proxmox nodes are off. Not installed yet.
+- **Planned: [`pi-1`](../pi-1/README.md)** (Raspberry Pi 5, `192.168.10.2`) — subnet router that keeps remote access working while the Proxmox nodes are off. Not installed yet.
 
 ### Turn off Tailscale DNS on Proxmox nodes
 
@@ -54,7 +54,7 @@ getent hosts docs.home.capilabs.dev
 getent hosts deb.debian.org
 ```
 
-- `192.168.10.2` is the Technitium Primary on [`pi-1`](../platforms/pi-1.md), a
+- `192.168.10.2` is the Technitium Primary on [`pi-1`](../pi-1/README.md), a
   physical Raspberry Pi outside the Proxmox cluster, so the first resolver
   doesn't depend on a Proxmox node being up. If it's down, lookups fall back to
   `192.168.10.3` (LXC 108), then `192.168.10.4` (LXC 101), after a timeout.
@@ -88,7 +88,7 @@ How Docker apps and Kubernetes are reached from outside the house:
 
 ## DNS
 
-- Technitium DNS Server, three-node cluster (since 2026-12-18): **Primary** [`pi-1`](../platforms/pi-1.md) at `192.168.10.2` (read/write), **Secondaries** LXC 108 at `192.168.10.3` and LXC 101 at `192.168.10.4` (read-only replicas). See [current cluster](../services/technitium-dns-lxc.md#current-cluster).
+- Technitium DNS Server, three-node cluster (since 2026-12-18): **Primary** [`pi-1`](../pi-1/README.md) at `192.168.10.2` (read/write), **Secondaries** LXC 108 at `192.168.10.3` and LXC 101 at `192.168.10.4` (read-only replicas). See [current cluster](../services/technitium-dns-lxc.md#current-cluster).
 - **Who uses which DNS** (since 2026-12-18). Every lab client lists all three servers, `.2` first, so any one can be down:
 
     | Clients | Set where | DNS servers |
@@ -114,7 +114,7 @@ How Docker apps and Kubernetes are reached from outside the house:
 - TODO: failover test — `sudo systemctl stop dns` on `pi-1`, check `getent hosts dns2.home.capilabs.dev` and `getent hosts deb.debian.org` from a VM, a Proxmox node and a Tailscale device, then `sudo systemctl start dns`.
 - All three run natively (no Docker), so DNS doesn't depend on the Swarm stack. The Primary used to be LXC 108 (moved off Docker Compose on `docker-dev-1`).
 - Build / rebuild / migrate: [Technitium DNS in an LXC](../services/technitium-dns-lxc.md) (script: `scripts/proxmox/create-technitium-lxc.sh`).
-- The Primary moved to `pi-1` on 2026-12-18 so DNS and zone edits survive a full Proxmox outage, see [pi-1 → DNS migration](../platforms/pi-1.md#dns-migration).
+- The Primary moved to `pi-1` on 2026-12-18 so DNS and zone edits survive a full Proxmox outage, see [pi-1 → DNS migration](../pi-1/dns.md#dns-migration).
 - TODO: list zones, conditional forwarders and upstream resolvers.
 
 ## NFS

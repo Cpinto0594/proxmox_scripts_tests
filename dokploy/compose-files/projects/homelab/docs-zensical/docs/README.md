@@ -50,7 +50,7 @@ flowchart TB
 | [platforms/proxmox.md](platforms/proxmox.md) | Cluster, quorum, storage, NICs |
 | [platforms/kubernetes.md](platforms/kubernetes.md) | kubeadm cluster, MetalLB, ingress, Headlamp |
 | [platforms/dokploy-swarm.md](platforms/dokploy-swarm.md) | Swarm nodes + **compose conventions** |
-| [platforms/pi-1.md](platforms/pi-1.md) | Raspberry Pi 5 management node (DNS, Tailscale, NUT, monitoring outside the cluster) |
+| [pi-1/](pi-1/README.md) | Raspberry Pi 5 management node (DNS, Tailscale, Traefik, UpSnap, monitoring outside the cluster), one page per topic |
 | [services/](services/README.md) | Service catalog |
 | [gotchas.md](gotchas.md) | Hard-won lessons — read before debugging |
 | [open-items.md](open-items.md) | Unresolved problems and planned work |

@@ -8,7 +8,7 @@ unicast through the router, see [NAS → Remote power on/off](../platforms/nas.m
 | | |
 |---|---|
 | Compose | `pi-1/docker/upsnap/compose.yml` (+ `.env.sample`) → `~/docker/upsnap/` on `pi-1` |
-| Deploy | Plain Docker Compose on [`pi-1`](../platforms/pi-1.md) (not Dokploy), `docker compose up -d` |
+| Deploy | Plain Docker Compose on [`pi-1`](../pi-1/README.md) (not Dokploy), `docker compose up -d` |
 | Node | `pi-1` (Raspberry Pi 5, `192.168.10.2`, VLAN 10), since 2026-12-19. Was on `docker-dev-1` (Dokploy app `Upsnap`) |
 | Image | `ghcr.io/seriousm4x/upsnap:5` (major-version tag, multi-arch, arm64 on the Pi) |
 | Network | `network_mode: host`, listens on `192.168.10.2:8090` only (`UPSNAP_LISTEN`) |
@@ -79,7 +79,7 @@ curl -fs http://192.168.10.2:8090/api/health && echo
 `docker compose up` prints `Your kernel does not support memory limit capabilities or the cgroup
 is not mounted. Limitation discarded.` Raspberry Pi OS ships with the memory cgroup off, so the
 `memory: 128M` limit isn't applied (the CPU limit is). See
-[pi-1 → Docker](../platforms/pi-1.md#docker).
+[pi-1 → Docker](../pi-1/docker.md).
 
 Check the route and certificate (the Pi's own DNS is public, so force the address):
 
@@ -361,5 +361,5 @@ its own copy of the data with the `192.168.40.x` device IPs.
 | NAS: `check` prints `/bin/bash: line 1: check: command not found` | UGOS's `ForceCommand` overrides the key's `command=` | [NAS → step 4](../platforms/nas.md#step-4-override-ugoss-forcecommand-for-upsnap) |
 | UpSnap: `<name> not offline after N seconds` | Node still pingable at the shutdown timeout (stopping guests takes long) | Raise **Shutdown timeout**; the node usually finishes on its own |
 | 404 on `upsnap.home…` | `upsnap.yml` not in `~/docker/traefik/config/dynamic/`, or `UPSNAP_LISTEN` and the file's URL differ | Check the router API (see [Deploy](#deploy)), compare the two addresses |
-| Self-signed certificate on `upsnap.home…` | Traefik has no working cert resolver, or the cert is still being issued (60 s delay) | `sudo grep -iE 'acme|resolver' ~/docker/traefik/logs/traefik.log`, see [pi-1 → Traefik](../platforms/pi-1.md#traefik) |
-| `Your kernel does not support memory limit capabilities` on `up` | Memory cgroup off on Raspberry Pi OS | Harmless; see [pi-1 → Docker](../platforms/pi-1.md#docker) |
+| Self-signed certificate on `upsnap.home…` | Traefik has no working cert resolver, or the cert is still being issued (60 s delay) | `sudo grep -iE 'acme|resolver' ~/docker/traefik/logs/traefik.log`, see [pi-1 → Traefik](../pi-1/traefik.md) |
+| `Your kernel does not support memory limit capabilities` on `up` | Memory cgroup off on Raspberry Pi OS | Harmless; see [pi-1 → Docker](../pi-1/docker.md) |

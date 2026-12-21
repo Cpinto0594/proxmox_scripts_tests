@@ -289,7 +289,7 @@ Notes:
 
 Each node's onboard 1G NIC is cabled to the SODOLA switch only so the host can be woken from power-off. The USB adapters can't be relied on for that, because USB ports usually lose power when the host is off. Magic packets are matched on the NIC's MAC, below the IP layer, so the onboard NIC has link and WoL enabled but **no IP**. `vmbr0` stays the no-IP fallback bridge. Configured on all three nodes on 2026-11-27.
 
-**The onboard NICs are on VLAN 10** (SODOLA ports 1–3, access VLAN 10, since 2026-12-19). A magic packet is a broadcast, and broadcasts don't cross a router, so the sender must be on the same VLAN as the NICs. [UpSnap](../services/upsnap.md) runs on [`pi-1`](../platforms/pi-1.md) on VLAN 10.
+**The onboard NICs are on VLAN 10** (SODOLA ports 1–3, access VLAN 10, since 2026-12-19). A magic packet is a broadcast, and broadcasts don't cross a router, so the sender must be on the same VLAN as the NICs. [UpSnap](../services/upsnap.md) runs on [`pi-1`](../pi-1/README.md) on VLAN 10.
 
 History: while the NICs were on VLAN 1, packets from UpSnap (then on `docker-dev-1`, VLAN 40) stopped at the MikroTik, so on 2026-11-27 they moved to VLAN 40 and the uplink became a trunk. On 2026-12-19 UpSnap moved to `pi-1` (VLAN 10), and the NICs followed to VLAN 10, instead of giving the Pi a VLAN 40 leg. TODO: confirm the switch changes below were applied.
 
