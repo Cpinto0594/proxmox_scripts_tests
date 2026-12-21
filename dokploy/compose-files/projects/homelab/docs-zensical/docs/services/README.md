@@ -29,7 +29,7 @@ Everything running on the Docker nodes, from `docker ps`, `docker inspect` and `
 | [Dozzle](dozzle.md) | both nodes (global, 2/2) | Swarm · `homelab-dozzle-8apzz5` | `latest` | `dozzle.homelab…`, `dozzle.home…` | — | `dozzle-data` | Log viewer, swarm mode. Login via authentik forward auth |
 | [Docs site](docs-site.md) | `docker-dev-1` | Compose · `homelab-zensical-l9cgdm` | built from repo | `docs.home.capilabs.dev` | — | — | This site. Local only |
 | [Termix](termix.md) | `docker-worker-1` | Swarm · TODO: stack name | `latest` | `ssh.home…` | — | `/mnt/docker-storage/termix` | Web SSH. TODO: confirm deployed (added after this snapshot) |
-| [Dockge](dockge.md) | `pi-1` | Compose (plain Docker) · `~/docker/dockge` | 1 | `dockge.home…` | `127.0.0.1:5001` (SSH-tunnel fallback) | `~/docker/dockge/data`; manages `~/docker/*` | Web UI for the Pi's compose stacks. Mounts `docker.sock`. Own login. Local only. Written 2026-12-20, TODO: not deployed yet |
+| [Dockge](dockge.md) | `pi-1` | Compose (plain Docker) · `~/docker/dockge` | 1 | `dockge.home…` | `127.0.0.1:5001` (SSH-tunnel fallback) | `~/docker/dockge/data`; manages `~/docker/*` | Web UI for the Pi's compose stacks. Mounts `docker.sock`. Own login. Local only. Deployed 2026-12-20, `1.5.0` |
 | [UpSnap](upsnap.md) | `pi-1` | Compose (plain Docker, host network) · `~/docker/upsnap` | 5 | `upsnap.home…` | `192.168.10.2:8090` (host network) | `~/docker/upsnap/data`, `~/docker/upsnap/ssh` | Wake-on-LAN and SSH shutdown for the Proxmox nodes. Routed by `pi-1`'s Traefik file provider. Local only. Added 2026-11-27, shutdown 2026-12-02, moved from `docker-dev-1` (Dokploy) 2026-12-19 |
 
 ## tenant-os

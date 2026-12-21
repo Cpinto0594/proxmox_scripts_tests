@@ -9,7 +9,8 @@ shutdown and monitoring running while the Proxmox nodes are down.
     `192.168.10.4`, then the same day to `192.168.10.2`, swapped with LXC 108 (now `.4`), see
     [Network](#network). Technitium is installed and has been the cluster **Primary** since
     2026-12-18. Docker and [Traefik](#traefik) run since 2026-12-18.
-    [UpSnap](#upsnap) moved here from `docker-dev-1` on 2026-12-19. Tailscale, NUT and Uptime
+    [UpSnap](#upsnap) moved here from `docker-dev-1` on 2026-12-19. [Dockge](#dockge) runs since
+    2026-12-20. Tailscale, NUT and Uptime
     Kuma aren't installed yet. See [next steps](#next-steps).
 
 ## Purpose
@@ -606,8 +607,8 @@ off and can wake `pvemaster1` too.
 
 ## Dockge
 
-[Dockge](../services/dockge.md) is the web UI for the stacks in `~/docker/`. Compose file written
-2026-12-20, **not deployed yet**. Chosen over Dokploy, which would add Postgres, Redis, Swarm and a
+[Dockge](../services/dockge.md) is the web UI for the stacks in `~/docker/`. Deployed 2026-12-20,
+version `1.5.0`. Chosen over Dokploy, which would add Postgres, Redis, Swarm and a
 second Traefik on 80/443 to the DNS server (see [why](../services/dockge.md#why-dockge-not-dokploy)).
 
 | Item | Detail |

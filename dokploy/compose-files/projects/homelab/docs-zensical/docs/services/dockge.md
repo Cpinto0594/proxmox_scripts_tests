@@ -9,7 +9,7 @@ converted, so `docker compose` from the shell keeps working on the same files.
 | Compose | `pi-1/docker/dockge/compose.yml` (+ `.env.sample`) → `~/docker/dockge/` on `pi-1` |
 | Deploy | Plain Docker Compose on [`pi-1`](../platforms/pi-1.md) (not Dokploy), `docker compose up -d` |
 | Node | `pi-1` (Raspberry Pi 5, `192.168.10.2`, VLAN 10) |
-| Image | `louislam/dockge:1` (major-version tag, multi-arch, arm64 on the Pi) |
+| Image | `louislam/dockge:1.5.0` (pinned 2026-12-20, multi-arch, arm64 on the Pi) |
 | Stacks dir | `/home/carlosp/docker` (`STACKS_DIR` in `.env`), mounted at the same path inside the container |
 | URL | `https://dockge.home.capilabs.dev` (local only, LAN / Tailscale) |
 | Traefik | `pi-1`'s Traefik, Docker labels, router `dockge-pi-local`, middleware `secure-headers@file` |
@@ -17,9 +17,10 @@ converted, so `docker compose` from the shell keeps working on the same files.
 | Data | `~/docker/dockge/data` (users, settings) |
 | Login | Dockge's own admin user: username `cpinto0594@gmail.com`, password is the owner's usual homelab admin password (not written here). TODO: store it in `infisical:/homelab/dockge-pi/admin-password` |
 
-!!! warning "Status (2026-12-20)"
-    Compose file written, **not deployed yet**. TODO: deploy, then record the version, the
-    Technitium record and that the existing stacks show up (see [Check](#check)).
+!!! note "Status (2026-12-20)"
+    Deployed 2026-12-20, version `1.5.0`, admin user created. TODO: confirm the Technitium record
+    `dockge.home.capilabs.dev`, the [Check](#check) results and that the existing stacks show as
+    running.
 
 ## Why Dockge, not Dokploy
 
@@ -108,10 +109,17 @@ ssh -L 5001:127.0.0.1:5001 carlosp@192.168.10.2
 
 ## Update
 
+The image tag is pinned, so `docker compose pull` alone never changes the version. Change the tag
+in `pi-1/docker/dockge/compose.yml` in the repo (releases:
+[github.com/louislam/dockge/releases](https://github.com/louislam/dockge/releases)), commit, then
+on the Pi:
+
 ```bash
-# on pi-1
+# on pi-1: set the same tag as in the repo, e.g. 1.5.0 -> <new>
 cd ~/docker/dockge
+sed -i 's|louislam/dockge:1.5.0|louislam/dockge:<new>|' compose.yml
 docker compose pull && docker compose up -d
+docker exec dockge sh -c 'grep "\"version\"" /app/package.json'   # check the running version
 ```
 
 ## Remove

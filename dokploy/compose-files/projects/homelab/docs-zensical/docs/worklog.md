@@ -6,21 +6,31 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
-## 2026-12-20 — Dockge on pi-1: admin login recorded
+## 2026-12-20 — Dockge deployed on pi-1 (1.5.0), admin login recorded
 
-**What:** recorded the [Dockge](services/dockge.md) admin login: username `cpinto0594@gmail.com`,
-password is the owner's usual homelab admin password (not written in the repo).
+**What:**
 
-**Why:** the admin user was created on first open; the docs only said "created on first open".
+- [Dockge](services/dockge.md) deployed on [`pi-1`](platforms/pi-1.md#dockge) by the owner;
+  the running version is `1.5.0` (from `/app/package.json` in the container).
+- Pinned the image to `louislam/dockge:1.5.0` (was the major tag `1`) and rewrote the
+  [Update](services/dockge.md#update) steps for a pinned tag.
+- Recorded the admin login: username `cpinto0594@gmail.com`, password is the owner's usual
+  homelab admin password (not written in the repo).
+- Marked Dockge deployed on its page, on `pi-1`, in the services table and in open items.
 
-**Files:** `docs-zensical/docs/services/dockge.md`, `docs-zensical/docs/worklog.md`
+**Why:** a pinned tag means a redeploy or `docker compose pull` can't change the version without a
+commit. The login had to be written down somewhere other than the Pi.
+
+**Files:** `pi-1/docker/dockge/compose.yml`, `docs-zensical/docs/services/dockge.md`,
+`docs-zensical/docs/platforms/pi-1.md`, `docs-zensical/docs/services/README.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/worklog.md`
 
 **Follow-ups:**
 
+- [ ] On the Pi, set the same tag in `~/docker/dockge/compose.yml` (`louislam/dockge:1.5.0`).
 - [ ] Store the password in `infisical:/homelab/dockge-pi/admin-password`.
-- [ ] Record the deployed version (pin the `1.x` tag), the Technitium record and the
-  [Check](services/dockge.md#check) results, then mark Dockge deployed on its page and in
-  [open items](open-items.md).
+- [ ] Confirm the Technitium record and the [Check](services/dockge.md#check) results
+  ([open items](open-items.md)).
 
 ---
 
