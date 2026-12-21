@@ -6,6 +6,24 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-20 — Dockge on pi-1: admin login recorded
+
+**What:** recorded the [Dockge](services/dockge.md) admin login: username `cpinto0594@gmail.com`,
+password is the owner's usual homelab admin password (not written in the repo).
+
+**Why:** the admin user was created on first open; the docs only said "created on first open".
+
+**Files:** `docs-zensical/docs/services/dockge.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Store the password in `infisical:/homelab/dockge-pi/admin-password`.
+- [ ] Record the deployed version (pin the `1.x` tag), the Technitium record and the
+  [Check](services/dockge.md#check) results, then mark Dockge deployed on its page and in
+  [open items](open-items.md).
+
+---
+
 ## 2026-12-20 — Dockge compose for pi-1 (stacks UI)
 
 **What:** wrote a Docker Compose stack for [Dockge](services/dockge.md) on

@@ -15,7 +15,7 @@ converted, so `docker compose` from the shell keeps working on the same files.
 | Traefik | `pi-1`'s Traefik, Docker labels, router `dockge-pi-local`, middleware `secure-headers@file` |
 | Host ports | `127.0.0.1:5001` only (SSH-tunnel fallback) |
 | Data | `~/docker/dockge/data` (users, settings) |
-| Login | Dockge's own admin user, created on first open. TODO: password in `infisical:/homelab/dockge-pi/admin-password` |
+| Login | Dockge's own admin user: username `cpinto0594@gmail.com`, password is the owner's usual homelab admin password (not written here). TODO: store it in `infisical:/homelab/dockge-pi/admin-password` |
 
 !!! warning "Status (2026-12-20)"
     Compose file written, **not deployed yet**. TODO: deploy, then record the version, the
@@ -60,7 +60,8 @@ docker compose logs -f dockge
 
 1. Technitium A record `dockge.home.capilabs.dev` → `192.168.10.2` (`pi-1`'s Traefik).
 2. Open `https://dockge.home.capilabs.dev` **right away** and create the admin user: the first
-   visitor gets it.
+   visitor gets it. Username `cpinto0594@gmail.com`, the usual homelab admin password (see the
+   Login row above).
 3. The existing stacks appear in the left list. A stack started earlier with `docker compose up -d`
    from its folder shows as running, because the compose project name is the folder name in both
    cases.
