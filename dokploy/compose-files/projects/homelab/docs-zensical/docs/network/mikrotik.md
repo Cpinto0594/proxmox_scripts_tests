@@ -272,7 +272,7 @@ nothing more. Which interfaces should be in `LAN`:
 | Interface | In `LAN`? | Why |
 |---|---|---|
 | `bridge` (VLAN 1) | yes | The workstation and the home LAN manage the router from here |
-| `vlan-10` | yes | Management VLAN. `pi-1` / UpSnap SSH to the router for the [NAS wake](../platforms/nas.md#remote-power-onoff-planned) |
+| `vlan-10` | yes | Management VLAN (`pi-1`) |
 | `vlan-20`, `vlan-30`, `vlan-40` | no | Storage, Kubernetes and apps don't manage the router |
 
 ```bash
@@ -335,19 +335,38 @@ Proposed hardening (not applied):
 | User | Group | Purpose |
 |---|---|---|
 | `admin` | full | Owner |
-| `upsnap` | `wol` | Planned: lets UpSnap send the NAS's magic packet, key only, from `192.168.10.2`. See [NAS → Step 4](../platforms/nas.md#step-4-wake-user-on-the-mikrotik) |
+
+An `upsnap` user (group `wol`) for the NAS wake was planned on 2026-12-20 and dropped on
+2026-12-21 for a [static ARP entry](#wake-on-lan-from-the-router); it was never created.
 
 ## Wake-on-LAN from the router
 
 The MikroTik has a leg on every lab VLAN, so it can send a magic packet onto any of them. It's the
-fallback for the Proxmox nodes and the planned path for the NAS:
+manual fallback for the Proxmox nodes and the NAS (UpSnap on `pi-1` does the normal wakes):
 
 ```bash
 /tool wol interface=vlan-10 mac=7c:57:58:5d:a2:e4   # pvemaster1
 /tool wol interface=vlan-10 mac=20:88:10:97:b9:44   # pvenode1
 /tool wol interface=vlan-10 mac=30:13:8b:81:e4:a8   # pvenode2
-/tool wol interface=vlan-20 mac=<NAS-MAC>           # NAS (not working yet, see the NAS page)
+/tool wol interface=vlan-20 mac=6C:1F:F7:E2:E7:D6   # NAS (woke it 2026-12-20)
 ```
+
+### Static ARP entry for the NAS
+
+Added 2026-12-21 so [UpSnap can wake the NAS](../platforms/nas.md#remote-power-onoff) across VLANs.
+UpSnap sends the magic packet unicast to `192.168.20.2`. While the NAS is off it doesn't answer ARP,
+so without this entry the router drops the packet. With it, the router always knows the NAS's MAC
+and sends the packet out `ether5`, where the sleeping NIC picks it up.
+
+```bash
+/ip arp add address=192.168.20.2 mac-address=6C:1F:F7:E2:E7:D6 interface=vlan-20
+/ip arp print where address=192.168.20.2
+# Flags: C - COMPLETE
+# 1 C 192.168.20.2  6C:1F:F7:E2:E7:D6  vlan-20  main  permanent
+```
+
+No `D` flag means static. Undo: `/ip arp remove [find address=192.168.20.2]`. If the NAS's NIC ever
+changes, update the MAC here, or other VLANs can't reach the NAS.
 
 ## Back up the config
 

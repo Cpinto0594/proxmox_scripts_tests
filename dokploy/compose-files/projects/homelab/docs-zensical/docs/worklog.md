@@ -6,6 +6,56 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-21 — NAS wake and shutdown from UpSnap working
+
+**What:**
+
+- **Wake-on-LAN debugged (2026-12-20).** On the NAS: NIC `eth0`, MAC `6c:1f:f7:e2:e7:d6`,
+  `Wake-on: g`. The router's ARP entry had the same MAC. UGOS has no `tcpdump`, so a `python3`
+  raw-socket sniffer on the NAS confirmed the router's `/tool wol interface=vlan-20` frame arrives
+  (EtherType `0x0842` from `04:f4:1c:0c:60:a2`). With the real MAC, `/tool wol` woke the NAS from a
+  clean shutdown. The first failure was most likely a mistyped MAC (not proven).
+- **Shutdown key on the NAS (2026-12-20).** UpSnap's existing key (`upsnap-shutdown`) added to
+  `wol_user`'s `authorized_keys` with `restrict,from="192.168.10.2",command="/usr/local/sbin/nas-power"`;
+  wrapper `/usr/local/sbin/nas-power` (`check` / `poweroff`), sudo rule `/etc/sudoers.d/nas-power`
+  for the one `systemd-run … poweroff` command; NAS host key added to `~/docker/upsnap/ssh/known_hosts`
+  on `pi-1`.
+- **UGOS `ForceCommand` found and overridden (2026-12-20).** The first `check` test returned
+  `/bin/bash: line 1: check: command not found`: UGOS's `sshd_config` line 123 sets
+  `ForceCommand /etc/ssh/force_command.sh`, which beats the key's `command=` and runs any command for
+  `admin` users, so the key had a full shell. Fixed with `/etc/ssh/sshd_config.d/50-upsnap.conf`
+  (`Match User wol_user Address 192.168.10.2` → `ForceCommand /usr/local/sbin/nas-power`), checked
+  with `sshd -T -C`, applied with `systemctl reload ssh`. From `pi-1`: `check` → `ok DXP2800-305D`,
+  `hostname` → `denied: hostname`.
+- **Wake path changed (2026-12-21).** The planned `upsnap` user on the MikroTik (SSH relay for
+  `/tool wol`) was dropped, as was a relay through the Proxmox nodes (`etherwake` on `vmbr1.20`):
+  the owner didn't want a router user or the nodes involved. Neither was applied. Instead one static
+  ARP entry on the MikroTik, `192.168.20.2 → 6C:1F:F7:E2:E7:D6` on `vlan-20` (status `permanent`),
+  and UpSnap's built-in wake with netmask `255.255.255.255`, so the magic packet goes unicast to the
+  NAS and the router can deliver it while the NAS is off.
+- **UpSnap device `nas` added (2026-12-21):** `192.168.20.2`, `6C:1F:F7:E2:E7:D6`, netmask
+  `255.255.255.255`, no wake command, shutdown over SSH as `wol_user`. Owner tested shutdown and
+  wake from UpSnap: both worked.
+
+**Why:** remote power on/off for the NAS from UpSnap, like the Proxmox nodes, without a user on the
+router or a dependency on the nodes.
+
+**Files:** `docs-zensical/docs/platforms/nas.md` (section rewritten from plan to as-built),
+`docs-zensical/docs/network/mikrotik.md`, `docs-zensical/docs/services/upsnap.md`,
+`docs-zensical/docs/gotchas.md`, `docs-zensical/docs/inventory/hardware.md`,
+`docs-zensical/docs/inventory/ip-plan.md`, `docs-zensical/docs/open-items.md`,
+`docs-zensical/docs/worklog.md`. Changes on devices (not in the repo): NAS (`nas-power`, sudoers
+rule, `authorized_keys`, sshd drop-in), MikroTik (static ARP entry), `pi-1` (`known_hosts`), UpSnap
+(device `nas`).
+
+**Follow-ups:**
+
+- [ ] Wake after a power loss; measure the wake and shutdown timeouts and record the values set in UpSnap.
+- [ ] After each UGOS update: check the sshd drop-in, `nas-power`, the sudo rule and `authorized_keys` survived.
+- [ ] Record the UGOS WoL menu path and power-recovery setting; decide whether `wol_user` can leave `admin`.
+
+---
+
 ## 2026-12-20 — MikroTik CRS310 config page; NAS SSH on; WoL first try failed
 
 **What:**

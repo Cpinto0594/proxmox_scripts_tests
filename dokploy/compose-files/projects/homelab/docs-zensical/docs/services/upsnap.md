@@ -2,8 +2,8 @@
 
 Web dashboard to wake, ping and shut down devices. Used to wake the Proxmox nodes from power-off
 through their onboard NICs, see [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics).
-Planned: the NAS as a fourth device, woken through the MikroTik because it's on VLAN 20, see
-[NAS → Remote power on/off](../platforms/nas.md#remote-power-onoff-planned).
+Also wakes and shuts down the NAS (since 2026-12-21). The NAS is on VLAN 20, so its wake is sent
+unicast through the router, see [NAS → Remote power on/off](../platforms/nas.md#remote-power-onoff).
 
 | | |
 |---|---|
@@ -102,6 +102,13 @@ VLAN 10 with the move to `pi-1`; the MACs didn't change.
 | `pvemaster1` | `192.168.10.5` (was `192.168.40.5`) | `7c:57:58:5d:a2:e4` | `255.255.255.0` |
 | `pvenode1` | `192.168.10.6` (was `192.168.40.6`) | `20:88:10:97:b9:44` | `255.255.255.0` |
 | `pvenode2` | `192.168.10.7` (was `192.168.40.7`) | `30:13:8b:81:e4:a8` | `255.255.255.0` |
+| `nas` (DXP2800) | `192.168.20.2` (VLAN 20, routed) | `6C:1F:F7:E2:E7:D6` (its only NIC) | `255.255.255.255` |
+
+- **The NAS is different:** it's on VLAN 20, so a broadcast from `pi-1` can't reach it. The netmask
+  `255.255.255.255` makes UpSnap send the magic packet to `192.168.20.2` itself; the router routes
+  it, and a [static ARP entry](../network/mikrotik.md#static-arp-entry-for-the-nas) lets it deliver
+  it while the NAS is off. Its shutdown command logs in as `wol_user`, not `root`. Full setup:
+  [NAS → Remote power on/off](../platforms/nas.md#remote-power-onoff).
 
 - The **IP** is the node's VLAN 10 host address (`vmbr1.10`, on the USB adapter). UpSnap pings it
   for status and works out the wake address from IP + netmask (`192.168.10.255`), so it must be on
@@ -351,6 +358,7 @@ its own copy of the data with the `192.168.40.x` device IPs.
 | `Identity file /ssh/id_ed25519 not accessible` + `No ED25519 host key is known` | `/ssh` is empty in the container | `docker inspect upsnap --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}'`; check `~/docker/upsnap/ssh` |
 | `No ED25519 host key is known` only | `known_hosts` has no line for that IP (stored per IP: VLAN 40 lines don't match VLAN 10) | Rebuild it, [step 1](#1-key-and-known_hosts-on-pi-1) |
 | `Permission denied (publickey)` | Key line missing from the node's `authorized_keys`, or `from=` isn't `192.168.10.2` | [Step 3](#3-authorize-the-key) |
+| NAS: `check` prints `/bin/bash: line 1: check: command not found` | UGOS's `ForceCommand` overrides the key's `command=` | [NAS → step 4](../platforms/nas.md#step-4-override-ugoss-forcecommand-for-upsnap) |
 | UpSnap: `<name> not offline after N seconds` | Node still pingable at the shutdown timeout (stopping guests takes long) | Raise **Shutdown timeout**; the node usually finishes on its own |
 | 404 on `upsnap.home…` | `upsnap.yml` not in `~/docker/traefik/config/dynamic/`, or `UPSNAP_LISTEN` and the file's URL differ | Check the router API (see [Deploy](#deploy)), compare the two addresses |
 | Self-signed certificate on `upsnap.home…` | Traefik has no working cert resolver, or the cert is still being issued (60 s delay) | `sudo grep -iE 'acme|resolver' ~/docker/traefik/logs/traefik.log`, see [pi-1 → Traefik](../platforms/pi-1.md#traefik) |

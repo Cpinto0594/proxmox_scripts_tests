@@ -38,7 +38,7 @@ One row per NIC. USB adapter MACs are taken from their `enx<mac>` interface name
 
 | Device | Details |
 |---|---|
-| UGREEN DXP2800 (NAS) | UGOS Pro. 2× 4 TB CMR HDD, RAID 1. WD Red SN700 NVMe installed (TODO: confirm its role). 256 GB M.2 SSD installed and in use as the SSD cache (TODO: confirm read-only or read-write). NFS shared storage for the cluster. See [NAS](../platforms/nas.md) (remote power on/off planned). |
+| UGREEN DXP2800 (NAS) | UGOS Pro. 2× 4 TB CMR HDD, RAID 1. WD Red SN700 NVMe installed (TODO: confirm its role). 256 GB M.2 SSD installed and in use as the SSD cache (TODO: confirm read-only or read-write). NFS shared storage for the cluster. MAC `6c:1f:f7:e2:e7:d6`. Woken and shut down from UpSnap since 2026-12-21. See [NAS](../platforms/nas.md). |
 
 ## Network
 

@@ -63,7 +63,7 @@ All subnets are /24. Pattern: each new node takes the previous node's addresses 
 | Technitium DNS (Secondary, LXC 108) | 192.168.10.3 | LXC 108 on `pvemaster1`, cluster Secondary, `dns2.home.capilabs.dev`. Was the Primary on `.2` until 2026-12-18, then briefly on `.4` |
 | Technitium DNS (Secondary, LXC 101) | 192.168.10.4 | LXC 101, cluster Secondary, `dns3.home.capilabs.dev` (since 2026-12-18). On `pvenode1` |
 | Technitium DNS VIP (keepalived) | 192.168.10.10 | Reserved, **not in use** (optional since clients list all three servers). Would float between `pi-1`, LXC 108 and LXC 101, VRRP ID 53. See [DNS VIP](../services/technitium-dns-ha.md) |
-| DXP2800 (UGOS) | 192.168.20.2 | NFS |
+| DXP2800 (UGOS) | 192.168.20.2 | NFS. MAC `6c:1f:f7:e2:e7:d6`, static ARP entry on the MikroTik (for Wake-on-LAN, see [NAS](../platforms/nas.md#remote-power-onoff)) |
 | GL.iNet Comet X (GL-RM4PE) KVM | 192.168.1.79 | Quad-port IP KVM, `kvm.home.capilabs.dev`. VLAN 1, so not on the Tailscale routes. TODO: confirm static vs DHCP reservation. See [hardware](hardware.md#remote-management-kvm) |
 
 ### Kubernetes (VLAN 30)
