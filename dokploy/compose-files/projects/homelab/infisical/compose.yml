@@ -27,7 +27,7 @@ services:
       - dokploy-network
  
   backend:
-    image: infisical/infisical:v0.135.0-postgres
+    image: infisical/infisical:latest
     container_name: infisical-backend
     restart: unless-stopped
     depends_on:
