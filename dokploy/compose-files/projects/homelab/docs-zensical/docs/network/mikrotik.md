@@ -32,8 +32,9 @@ script says something and nobody has checked the router, the step has a `TODO:`.
 | DHCP DNS | `192.168.<vlan>.1`, `1.1.1.1` | `192.168.10.2`, `.3`, `.4` (Technitium, since 2026-12-18) |
 | Input firewall | 8 rules, per-interface | 4 rules, `drop in-interface-list=!LAN` (2026-12-20) |
 
-The best fix for this drift is to export the live config into the repo and keep it up to date, see
-[Back up the config](#back-up-the-config).
+Since 2026-12-21 the live config is exported into the repo as **`network/mikrotik.rsc`**, and
+**`network/mikrotik-restore.rsc`** rebuilds the router from scratch. Those two files are the source of
+truth; this page explains them. See [Back up the config](#back-up-the-config).
 
 ## How it fits together
 
@@ -308,26 +309,57 @@ add chain=input action=drop   in-interface-list=!all comment="fallback drop - re
 
 ## 11. Services
 
-`/ip service print` on 2026-12-20:
-
-| Service | Port | State | Note |
-|---|---|---|---|
-| ftp | 21 | on | TODO: turn off |
-| ssh | 22 | on | Keep |
-| telnet | 23 | on | TODO: turn off (plain text) |
-| www | 80 | on | The web UI (http only) |
-| www-ssl | 443 | **off** | Would need a certificate, and 443 is taken by `reverse-proxy` |
-| reverse-proxy | 443 | on | TODO: find out what uses it |
-| winbox | 8291 | on | Keep |
-| api | 8728 | on | TODO: turn off unless something uses it |
-| api-ssl | 8729 | on | TODO: turn off unless something uses it |
-
-Proposed hardening (not applied):
+**Hardened on 2026-12-21** (run by the owner on the router):
 
 ```bash
+# on the MikroTik
 /ip service disable telnet,ftp,api,api-ssl
 /ip service set ssh,winbox,www address=192.168.1.0/24,192.168.10.0/24
 /ip service print
+```
+
+| Service | Port | State | Allowed from |
+|---|---|---|---|
+| ftp | 21 | **off** (2026-12-21) | — |
+| ssh | 22 | on | `192.168.1.0/24`, `192.168.10.0/24` only (2026-12-21) |
+| telnet | 23 | **off** (2026-12-21) | — |
+| www | 80 | on, the web UI (http only) | `192.168.1.0/24`, `192.168.10.0/24` only (2026-12-21) |
+| www-ssl | 443 | off | Would need a certificate, and 443 is taken by `reverse-proxy` |
+| reverse-proxy | 443 | on | Anywhere. TODO: find out what uses it, then disable it or limit it the same way |
+| winbox | 8291 | on | `192.168.1.0/24`, `192.168.10.0/24` only (2026-12-21) |
+| api | 8728 | **off** (2026-12-21) | — |
+| api-ssl | 8729 | **off** (2026-12-21) | — |
+
+The `address=` limit is on top of the [input firewall](#10-firewall-input-chain): a client must pass
+both. WinBox by **MAC address** doesn't use these IP services, so it still works as a way back in.
+
+### If something can't reach the router any more
+
+Since 2026-12-21, these are refused even though the firewall would let them through:
+
+- **SSH, WinBox or the web UI from any address outside `192.168.1.0/24` and `192.168.10.0/24`.**
+  The connection is refused or reset (not a timeout). This includes VLANs 20, 30 and 40 (also blocked
+  by the firewall) and any Tailscale client whose traffic reaches the router **without** being
+  NATed to a node's LAN address. The Proxmox nodes' subnet routes NAT by default, so the source the
+  router sees is the node's own `192.168.1.9x` / `192.168.10.x` address, which is allowed.
+- **Anything that uses the RouterOS API** (ports 8728/8729): monitoring or automation tools,
+  Home Assistant integrations, Terraform/Ansible RouterOS providers, scripts.
+- **FTP** (e.g. uploading a file to the router with an FTP client). Use `scp` instead:
+  `scp file.rsc admin@192.168.1.2:`.
+- **Telnet.** Use SSH.
+
+Check what's set, then widen the list or turn a service back on (in Safe Mode):
+
+```bash
+# on the MikroTik
+/ip service print detail
+# add a subnet to SSH (set address= replaces the whole list, so repeat the existing ones)
+/ip service set ssh address=192.168.1.0/24,192.168.10.0/24,<new-subnet>
+# remove the limit entirely
+/ip service set ssh address=""
+# turn the API back on, limited to one host
+/ip service enable api
+/ip service set api address=<host-ip>/32
 ```
 
 ## Users
@@ -370,23 +402,50 @@ changes, update the MAC here, or other VLANs can't reach the NAS.
 
 ## Back up the config
 
-Export the live config without passwords or keys, and commit it to replace the old script:
+Three files, for three cases:
+
+| File | What it is | Where | Use it to |
+|---|---|---|---|
+| `network/mikrotik.rsc` | Live export, no passwords | Repo | See exactly what's on the router; diff after changes |
+| `network/mikrotik-restore.rsc` | Hand-checked rebuild script, in a safe order, with comments | Repo | Rebuild a wiped or replacement router (steps in its header) |
+| `crs310.backup` | Binary backup, **includes passwords and users** | Router flash only (see TODO below) | Full restore onto the **same** router: `/system backup load name=crs310.backup` |
+
+### Export (done 2026-12-21)
+
+Last run 2026-12-21 00:28 (RouterOS 7.25.3), after the service hardening and the NAS static ARP
+entry. Re-run after every change to the router and commit the result:
 
 ```bash
 # on the MikroTik
 /export hide-sensitive file=mikrotik
 # on the workstation
 scp admin@192.168.1.2:mikrotik.rsc dokploy/compose-files/projects/homelab/docs-zensical/docs/network/mikrotik.rsc
+git diff dokploy/compose-files/projects/homelab/docs-zensical/docs/network/mikrotik.rsc
 ```
 
-Read the export before committing it: `hide-sensitive` hides passwords, but check for anything else
-private. TODO: do the first export, then retire `docs/crs310-homelab-vlans (1).rsc`.
+Read the export before committing it: `hide-sensitive` hides passwords, but the header still has the
+router's serial number. If the diff shows a change, update `mikrotik-restore.rsc` to match.
 
-A binary backup for a full restore onto the same router (contains secrets: keep it out of the repo):
+`/ip service` shows up as `available-from=` in the export (RouterOS 7.25); `address=` in the
+commands on this page is accepted for the same setting.
+
+TODO: retire the original script `docs/crs310-homelab-vlans (1).rsc` now that the export exists.
+
+### Binary backup (saved 2026-12-21)
 
 ```bash
+# on the MikroTik
 /system backup save name=crs310
 /file print where name~"crs310"
 ```
 
-TODO: decide where binary backups are kept (the NAS?).
+Saved 2026-12-21 00:30 as `crs310.backup` (37.8 KiB), on the router's own flash. It has the
+passwords and users in it: never commit it.
+
+TODO: copy it off the router (it's lost if the router dies or is reset), e.g. to the NAS, and redo
+it after each change:
+
+```bash
+# on the workstation (or the NAS)
+scp admin@192.168.1.2:crs310.backup ./crs310-$(date +%F).backup
+```

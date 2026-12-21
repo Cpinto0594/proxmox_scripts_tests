@@ -6,6 +6,46 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-21 — MikroTik services hardened; restore script
+
+**What:**
+
+- **Router services hardened (run by the owner on the MikroTik):**
+
+    ```bash
+    /ip service disable telnet,ftp,api,api-ssl
+    /ip service set ssh,winbox,www address=192.168.1.0/24,192.168.10.0/24
+    ```
+
+    SSH, WinBox and the web UI now only answer from VLAN 1 and VLAN 10; telnet, FTP and the RouterOS
+    API are off. `reverse-proxy` (443) was left as is.
+- **Restore script** `network/mikrotik-restore.rsc` built from the live `/export terse`
+  (2026-12-20 23:27, RouterOS 7.25.3) and follow-up prints, to rebuild the router after a wipe.
+  Includes the service hardening and the NAS static ARP entry (added after the export).
+- **Backups taken (run by the owner, 2026-12-21):** export `/export hide-sensitive file=mikrotik`
+  (00:28), copied into the repo as `network/mikrotik.rsc`. It matches `mikrotik-restore.rsc`.
+  Binary backup `/system backup save name=crs310` (00:30, `crs310.backup`, 37.8 KiB), still only on
+  the router's flash.
+
+**Why:** close the plain-text and unused management services, and keep the router's management to
+the home LAN and the management VLAN. The restore script is the backup if the router has to be reset.
+
+**If something breaks later:** a tool that can't reach the router over SSH, WinBox, the web UI or the
+API is most likely hitting this change. See [MikroTik → If something can't reach the router any more](network/mikrotik.md#if-something-cant-reach-the-router-any-more).
+
+**Files:** `docs-zensical/docs/network/mikrotik.md` (section 11, "Back up the config"),
+`docs-zensical/docs/network/mikrotik-restore.rsc` (new), `docs-zensical/docs/network/mikrotik.rsc` (new, export), `docs-zensical/docs/gotchas.md`, `docs-zensical/docs/open-items.md`,
+`docs-zensical/docs/worklog.md`. Change on the device (not in the repo): MikroTik `/ip service`.
+
+**Follow-ups:**
+
+- [ ] Find out what uses `reverse-proxy` (443) on the router; disable it or limit it by address.
+- [ ] Copy `crs310.backup` off the router (NAS?); retire `docs/crs310-homelab-vlans (1).rsc`.
+- [ ] Bring the rest of `mikrotik.md`, `hardware.md` and `pi-1.md` in line with the 2026-12-20 export
+  (firewall, `LAN` list, `ether7` empty, pi-1 on SODOLA port 4, `ether6` = KVM).
+
+---
+
 ## 2026-12-21 — NAS wake and shutdown from UpSnap working
 
 **What:**

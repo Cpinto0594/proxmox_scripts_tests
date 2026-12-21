@@ -46,6 +46,7 @@ nav = [
       { "UpSnap (Wake-on-LAN)" = "services/upsnap.md" },
     ] },
     { "authentik forward auth" = "services/authentik-forward-auth.md" },
+    { "Secrets inventory (Infisical)" = "services/infisical-secrets.md" },
   ] },
   { "Gotchas" = "gotchas.md" },
   { "Open items" = "open-items.md" },

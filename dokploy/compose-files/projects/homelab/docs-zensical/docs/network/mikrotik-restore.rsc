@@ -4,6 +4,10 @@
 # Source: live "/export terse", 2026-12-20 23:27, RouterOS 7.25.3,
 # plus /user, /interface list member, /interface bridge vlan/host,
 # /ip address, /ip route and /system device-mode output (2026-12-20/21).
+# Checked against the export of 2026-12-21 00:28 (network/mikrotik.rsc):
+# same config. Re-check after every router change.
+# Binary backup of the same state: crs310.backup (2026-12-21 00:30) -
+# for Option A below.
 #
 # This file mirrors the live router after the cleanup of 2026-12-21:
 #   - 192.168.1.2/24 moved from `ether2` (a bridge port) to `bridge`
@@ -175,6 +179,12 @@ add address=192.168.40.0/24 gateway=192.168.40.1 dns-server=192.168.10.2,192.168
 /ip dns
 set allow-remote-requests=yes servers=8.8.8.8,1.1.1.1
 
+# --- 10b. Static ARP entry for the NAS (Wake-on-LAN) ----------------
+# Added 2026-12-21, after the 2026-12-20 export. Lets UpSnap's unicast
+# magic packet reach the NAS while it is off. See platforms/nas.md.
+/ip arp
+add address=192.168.20.2 mac-address=6C:1F:F7:E2:E7:D6 interface=vlan-20
+
 # --- 11. Input firewall ----------------------------------------------
 # Rebuilt by hand on 2026-12-20 (22:46-22:55) over WinBox-by-MAC, after
 # the "drop !LAN" lockout. Management is allowed from VLAN 1 (`bridge`)
@@ -191,10 +201,11 @@ add chain=input action=drop in-interface=vlan-30 comment="no switch mgmt from k8
 add chain=input action=drop in-interface=vlan-40 comment="no switch mgmt from apps VLAN"
 
 # --- 12. Services ----------------------------------------------------
-# Live = RouterOS defaults (ftp, telnet, api, api-ssl on; www-ssl off).
-# Nothing to set. Planned hardening, not applied:
-# /ip service disable telnet,ftp,api,api-ssl
-# /ip service set ssh,winbox,www address=192.168.1.0/24,192.168.10.0/24
+# Hardened by the owner on 2026-12-21. www-ssl stays off (default).
+# reverse-proxy (443) is left at its default (on, no address limit).
+# If something can't reach the router, see network/mikrotik.md, section 11.
+/ip service disable telnet,ftp,api,api-ssl
+/ip service set ssh,winbox,www address=192.168.1.0/24,192.168.10.0/24
 
 # --- 13. Users -------------------------------------------------------
 # Live: only `admin` (group full), no SSH keys, no certificates.
@@ -213,6 +224,8 @@ add chain=input action=drop in-interface=vlan-40 comment="no switch mgmt from ap
 #   /ip route print            (default route active, flag "A")
 #   /ip dhcp-server print
 #   /ip firewall filter print
+#   /ip service print
+#   /ip arp print where address=192.168.20.2   (no D flag = static)
 #   /ping 192.168.1.1 count=3
 #   /ping 1.1.1.1 count=3
 # From a VLAN 1 workstation: ping 192.168.10.1, then ssh admin@192.168.1.2

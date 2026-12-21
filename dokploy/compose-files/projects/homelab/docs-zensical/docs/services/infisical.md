@@ -1,6 +1,7 @@
 # Infisical (secrets)
 
 Secrets manager for the homelab. Every secret referenced in these docs as `infisical:/…` lives here.
+The full list of what should be stored, with paths, is the [secrets inventory](infisical-secrets.md).
 
 | | |
 |---|---|
