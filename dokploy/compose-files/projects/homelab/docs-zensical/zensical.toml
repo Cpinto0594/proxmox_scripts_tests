@@ -21,26 +21,26 @@ nav = [
     { "Kubernetes" = "platforms/kubernetes.md" },
     { "Dokploy / Swarm" = "platforms/dokploy-swarm.md" },
     { "NAS (UGREEN DXP2800)" = "platforms/nas.md" },
+    { "Raspberry Pi (pi-1)" = [
+      "pi-1/README.md",
+      { "Hardware and OS" = "pi-1/hardware.md" },
+      { "Network and remote access" = "pi-1/network.md" },
+      { "DNS (Technitium Primary)" = "pi-1/dns.md" },
+      { "Docker" = "pi-1/docker.md" },
+      { "Traefik" = "pi-1/traefik.md" },
+      { "Beszel (pi-1)" = "pi-1/beszel.md" },
+      { "Dozzle (pi-1)" = "pi-1/dozzle.md" },
+      { "Dockge (stacks UI)" = "services/dockge.md" },
+      { "UpSnap (Wake-on-LAN)" = "services/upsnap.md" },
+    ] },
     { "Database Clusters" = [
       { "PG Patroni Cluster" = "services/patroni-cluster-guide.md" },
     ] },
   ] },
-  { "Raspberry Pi (pi-1)" = [
-    "pi-1/README.md",
-    { "Hardware and OS" = "pi-1/hardware.md" },
-    { "Network and remote access" = "pi-1/network.md" },
-    { "DNS (Technitium Primary)" = "pi-1/dns.md" },
-    { "Docker" = "pi-1/docker.md" },
-    { "Traefik" = "pi-1/traefik.md" },
-    { "Beszel (pi-1)" = "pi-1/beszel.md" },
-    { "Dozzle (pi-1)" = "pi-1/dozzle.md" },
-    { "Dockge (stacks UI)" = "services/dockge.md" },
-    { "UpSnap (Wake-on-LAN)" = "services/upsnap.md" },
-  ] },
   { "Services" = [
     "services/README.md",
     # One entry per running app (from dokploy/compose-files/projects/homelab/*). Alphabetical.
-    # Apps that run only on pi-1 (Dockge, UpSnap) are in the "Raspberry Pi (pi-1)" section.
+    # Apps that run only on pi-1 (Dockge, UpSnap) are under Platforms → "Raspberry Pi (pi-1)".
     { "Apps" = [
       { "authentik (SSO)" = "services/authentik.md" },
       { "Beszel (monitoring)" = "services/beszel.md" },
