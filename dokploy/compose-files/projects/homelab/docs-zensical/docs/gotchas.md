@@ -56,6 +56,7 @@ Hard-won lessons. Check here before debugging.
 
 ## Proxmox / storage / network
 
+- **macOS blocks apps from the LAN without the "Local Network" permission.** On 2026-12-20 the browser showed `ERR_ADDRESS_UNREACHABLE` for `http://192.168.1.2` (MikroTik) while `curl` in the terminal got a 200 from the same Mac, which looks like a router lockout but isn't. Fix: System Settings → Privacy & Security → Local Network → turn on the browser (and WinBox), then quit and reopen it. WinBox: connect by IP (`192.168.1.2`); connecting by MAC address from the Mac failed with `ERR: Device not responding` even with the router reachable. When a LAN device "can't be reached", test from the terminal first (`curl -s -o /dev/null -w '%{http_code}\n' http://<ip>/`, `nc -vz <ip> 22`).
 - **OptiPlex onboard NIC is 1G only**; USB RTL8156 adapters do a real 2.35 Gbit/s.
 - **Client-side VPN can hijack LAN traffic.** A NAS web UI that looked "unreachable" was actually a VPN on the laptop intercepting the traffic. Check this first.
 - **Bridge names must match across Proxmox nodes for migration.** Guests attach to `vmbr1`; a node installed with a differently named bridge (`pvenode2` initially had `vmbr0`) can't receive them. Use `vmbr1` for the USB-adapter bridge on every node.

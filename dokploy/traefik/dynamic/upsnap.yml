@@ -1,3 +1,5 @@
+# RETIRED 2026-12-19 — kept only as a backup. UpSnap runs on pi-1 now: pi-1/docker/upsnap/
+# (route: pi-1/docker/traefik/config/dynamic/upsnap.yml). Don't deploy this copy.
 # Traefik dynamic config for UpSnap (Wake-on-LAN).
 # Lives in Dokploy's Traefik dynamic dir on docker-dev-1: /etc/dokploy/traefik/dynamic/upsnap.yml
 #

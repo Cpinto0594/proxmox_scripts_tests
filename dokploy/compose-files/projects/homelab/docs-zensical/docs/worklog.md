@@ -6,6 +6,165 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-20 — MikroTik CRS310 config page; NAS SSH on; WoL first try failed
+
+**What:**
+
+- New page [MikroTik CRS310](network/mikrotik.md), built from the original setup script
+  `docs/crs310-homelab-vlans (1).rsc`, step by step, rewritten with the router's live names (`bridge`,
+  `vlan-10`–`vlan-40`, renamed from `bridge1` / `vlan10-mgmt` …) and current values: port map,
+  VLAN table, DHCP DNS (Technitium), the live 4-rule input firewall (`drop in-interface-list=!LAN`),
+  services, users, WoL, backup/export. A table lists where the script and the router differ.
+  Unchecked steps (home-router routes, NAT, pools, forward chain, `LAN` members) are `TODO:`.
+  Added to the nav under Network. The short live-config notes on [network](network/README.md) moved there.
+- [NAS](platforms/nas.md): SSH on (port 22, host key fingerprint recorded; UGOS runs on Debian 12).
+  The first Wake-on-LAN test from the MikroTik (`/tool wol interface=vlan-20`) didn't wake it; the
+  checks to find out why are on the page. Step 4 now says `vlan-10` must be in the router's `LAN` list.
+- Router management was cut off from the workstation for a while: ping worked, SSH/WinBox/web timed
+  out (input rule `drop in-interface-list=!LAN`). It came back later; cause not found yet. After that,
+  the browser's `ERR_ADDRESS_UNREACHABLE` and WinBox-by-MAC's `Device not responding` were the Mac,
+  not the router: macOS Local Network permission, and connect WinBox by IP ([gotchas](gotchas.md#proxmox-storage-network)).
+
+**Why:** setting up the NAS's remote power on/off from UpSnap; the router's config was only in an
+out-of-date script.
+
+**Files:** `docs-zensical/docs/network/mikrotik.md` (new), `docs-zensical/zensical.toml`,
+`docs-zensical/docs/network/README.md`, `docs-zensical/docs/platforms/nas.md`,
+`docs-zensical/docs/inventory/hardware.md`, `docs-zensical/docs/gotchas.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] NAS WoL: `ether5` link while off, `Wake-on:` on the NAS NIC, tcpdump during `/tool wol`.
+- [ ] MikroTik: export the live config to `docs/network/mikrotik.rsc`, record `LAN` members and the
+      lockout cause, the `TODO:`s on the page, service hardening.
+
+---
+
+## 2026-12-20 — Old UpSnap Dokploy files kept as a backup
+
+**What:** kept `dokploy/compose-files/projects/homelab/upsnap/compose.yml` and
+`dokploy/traefik/dynamic/upsnap.yml` in the repo instead of deleting them, and added a "RETIRED,
+backup only" header to both pointing at the live copies in `pi-1/docker/`. The
+[UpSnap migration](services/upsnap.md#migration-to-pi-1) cleanup step and the services table now say so.
+
+**Why:** owner's choice, as a fallback in case UpSnap has to go back to `docker-dev-1`.
+
+**Files:** `dokploy/compose-files/projects/homelab/upsnap/compose.yml`,
+`dokploy/traefik/dynamic/upsnap.yml`, `docs-zensical/docs/services/upsnap.md`,
+`docs-zensical/docs/services/README.md`, `docs-zensical/docs/worklog.md`
+
+---
+
+## 2026-12-20 — Technitium consoles: docs match the Traefik config
+
+**What:** rewrote [Web console through Traefik](services/technitium-dns-lxc.md#web-console-through-traefik)
+to match `technitium.yml`, which is identical on both Traefiks (owner confirmed; the repo copies
+`pi-1/docker/traefik/config/dynamic/technitium.yml` and `dokploy/traefik/dynamic/technitium.yml`
+match). `pi-1`'s Traefik is active (the `dns`, `dns1`–`dns3` A records point to `192.168.10.2`),
+`docker-dev-1`'s is the standby. `dns` fails over Primary → `dns2` → `dns3`; `dns1` is routed
+again. The failover test now stops `dns` on `pi-1`.
+
+**Why:** the page still described the 2026-12-19 state (consoles on `docker-dev-1`, `dns1` not
+routed).
+
+**Files:** `docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/worklog.md`
+
+---
+
+## 2026-12-20 — pi-1 pending items closed
+
+**What:** the owner reported the remaining `pi-1` items done and they were removed from
+[open items](open-items.md): finishing the UpSnap move, the Traefik resolver cleanup, the Dockge,
+Beszel and Dozzle follow-ups, the `cgroup_enable=memory` decision, the Technitium cluster check and
+the DNS failover test. The `pi-1` item now only lists the deferred work (NUT, Uptime Kuma,
+Technitium backups). Filled in from the repo's copies of the Pi's config: the Traefik `storage:`
+path, the list of dynamic route files, and LXC 101's node (`pvenode1`). Removed the matching
+`TODO:`s from `pi-1`, Dockge, UpSnap, Technitium, the IP plan and the services table.
+
+**Files:** `docs-zensical/docs/open-items.md`, `docs-zensical/docs/platforms/pi-1.md`,
+`docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/services/dockge.md`,
+`docs-zensical/docs/services/upsnap.md`, `docs-zensical/docs/services/README.md`,
+`docs-zensical/docs/inventory/ip-plan.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Deferred: NUT, Uptime Kuma, Technitium backups ([open items](open-items.md)).
+
+---
+
+## 2026-12-20 — pi-1: Dozzle and Tailscale running; NUT, Uptime Kuma, backups deferred
+
+**What:** the owner deployed the Pi's own [Dozzle](platforms/pi-1.md#dozzle) from
+`pi-1/docker/dozzle/` (`dozzle-pi.home.capilabs.dev`, own `users.yml` login) and installed
+[Tailscale](platforms/pi-1.md#tailscale) on `pi-1` as a subnet router. NUT, Uptime Kuma and the
+Technitium config backups are deferred for now. Documented on `pi-1` (status, purpose, remote
+access, new Dozzle and Tailscale sections, next steps), the Dozzle page, the services table, the
+IP plan's subnet routes and open items.
+
+**Why:** log viewing and remote access that don't depend on the Proxmox cluster.
+
+**Files:** `docs-zensical/docs/platforms/pi-1.md`, `docs-zensical/docs/services/dozzle.md`,
+`docs-zensical/docs/services/README.md`, `docs-zensical/docs/inventory/ip-plan.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Dozzle: version (pin `latest`), username, password in Infisical, Technitium record.
+- [ ] Tailscale: record the install, the advertised routes, approval, key expiry.
+
+---
+
+## 2026-12-20 — Beszel hub + agent deployed on pi-1 (0.19.0)
+
+**What:** the owner deployed the Pi's own [Beszel](platforms/pi-1.md#beszel) from
+`pi-1/docker/beszel/` (hub and agent `0.19.0`, the same as the Swarm Beszel). System `pi-1` is
+added with host `/beszel_socket/beszel.sock`; the UI is `https://beszel-pi.home.capilabs.dev`
+through the Pi's Traefik, with `127.0.0.1:8091` as an SSH-tunnel fallback. Documented on
+`pi-1`, in the services table and on the Beszel page. Also fixed the Dockge row's version column
+in the services table (`1` → `1.5.0`).
+
+NVMe S.M.A.R.T. first showed an empty list: the default agent image has no `smartctl`. Switched
+the agent to `henrygd/beszel-agent:0.19.0-alpine` (the hub stays `henrygd/beszel:0.19.0`); the
+NVMe health then showed in the hub.
+
+**Why:** monitoring for the Pi that doesn't depend on the Proxmox cluster (the Swarm Beszel and
+its authentik login go down with it).
+
+**Files:** `pi-1/docker/beszel/compose.yml`, `docs-zensical/docs/platforms/pi-1.md`,
+`docs-zensical/docs/services/beszel.md`, `docs-zensical/docs/services/README.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Admin username, agent token in Infisical, Technitium record, Slack notifications
+  ([open items](open-items.md)).
+- [ ] Record whether the Pi uses `/dev/nvme0` or `/dev/nvme0n1` for the S.M.A.R.T. mapping.
+
+---
+
+## 2026-12-20 — Technitium upgrade procedure brought onto main, updated for the current cluster
+
+**What:** the 2026-11-09 upgrade procedure (commit `ce3db52`, only on branch
+`claude/jolly-dirac-k3u8ch`) conflicted with `main`, where the page had been rewritten for the
+2026-12-18 cluster. Merged both into
+[Upgrading Technitium](services/technitium-dns-lxc.md#upgrading-technitium) and updated it:
+Secondaries LXC 108 (`.3`) and LXC 101 (`.4`) first with `pct snapshot`, then the Primary `pi-1`
+(`.2`) with an API backup `.zip` to `/mnt/sdcard` instead of a snapshot, then checks on all three.
+Rollback split into LXC (snapshot + resync) and Pi (TODO).
+
+**Why:** the branch version assumed the old two-node cluster (Primary LXC 108, one Secondary).
+
+**Files:** `docs-zensical/docs/services/technitium-dns-lxc.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Record LXC 101's Proxmox node in the upgrade table.
+- [ ] Work out a rollback for the Primary on `pi-1` (reinstalling an older version).
+- [ ] On the first real upgrade, check the release notes for any cluster upgrade-order rule.
+
+---
+
 ## 2026-12-20 — Dockge deployed on pi-1 (1.5.0), admin login recorded
 
 **What:**
@@ -31,6 +190,31 @@ commit. The login had to be written down somewhere other than the Pi.
 - [ ] Store the password in `infisical:/homelab/dockge-pi/admin-password`.
 - [ ] Confirm the Technitium record and the [Check](services/dockge.md#check) results
   ([open items](open-items.md)).
+
+---
+
+## 2026-12-20 — Plan: remote power on/off for the UGREEN DXP2800 NAS
+
+**What:** checked whether the NAS can be shut down and woken remotely (yes) and wrote the plan on a
+new [NAS](platforms/nas.md) page. Shutdown: UpSnap's existing key over SSH, limited on the NAS to a
+forced-command wrapper (`nas-power`) and a one-command sudoers rule. Wake: UGOS Pro Wake-on-LAN, sent
+by the MikroTik (`/tool wol interface=vlan-20`) because the NAS is on VLAN 20 and UpSnap on VLAN 10;
+UpSnap triggers it through a custom wake command over SSH to a restricted `upsnap` RouterOS user.
+Alternatives (a VLAN 20 leg on `pi-1`, a directed broadcast via static ARP) are listed and not chosen.
+Nothing is configured yet.
+
+**Why:** the NAS was the only lab device with no remote power control, and it's needed for powering
+the whole lab down and up from UpSnap (off: nodes → NAS; on: NAS → nodes).
+
+**Files:** `docs-zensical/docs/platforms/nas.md` (new), `docs-zensical/zensical.toml`,
+`docs-zensical/docs/inventory/hardware.md`, `docs-zensical/docs/services/upsnap.md`,
+`docs-zensical/docs/open-items.md`, `docs-zensical/docs/worklog.md`
+
+**Follow-ups:**
+
+- [ ] Carry out the plan, steps 0–6 ([open items](open-items.md)).
+- [ ] Record the NAS MAC, UGOS Pro version, admin user and the WoL menu path on the NAS page.
+- [ ] Check whether UGOS Pro updates keep the wrapper, sudoers rule and `authorized_keys`.
 
 ---
 
@@ -917,6 +1101,24 @@ forces `X-Forwarded-Proto=https`, since Traefik sees cloudflared's traffic as pl
 - [ ] Confirm the public name gives `https://` issuer/redirect URLs.
 - [ ] Check `docker-worker-1` RAM (6 GB, already runs Forgejo) once it's running.
 - [ ] Add the authentik DB to Databasus.
+
+---
+
+## 2026-11-09 — Technitium upgrade procedure (documented)
+
+**What:** Expanded *Upgrading Technitium* on
+[Technitium DNS in an LXC](services/technitium-dns-lxc.md#upgrading-technitium) into a
+procedure for the cluster: check for updates (`/api/user/checkForUpdate`), read the
+changelog, upgrade the Secondary first and then the Primary, `pct snapshot` before each,
+re-run the official installer (keeps `/etc/dns`), verify, delete snapshots later, and how
+to roll back (and that a rollback loses later zone edits).
+
+**Files:** `docs-zensical/docs/services/technitium-dns-lxc.md`
+
+**Follow-ups:**
+
+- [ ] Fill in the Secondary's CTID on the page.
+- [ ] On the first real upgrade, check the release notes for any cluster upgrade-order rule.
 
 ---
 

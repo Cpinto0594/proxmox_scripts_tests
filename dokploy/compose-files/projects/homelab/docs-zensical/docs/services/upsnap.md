@@ -2,6 +2,8 @@
 
 Web dashboard to wake, ping and shut down devices. Used to wake the Proxmox nodes from power-off
 through their onboard NICs, see [Wake-on-LAN](../network/usb-2.5g-adapters.md#wake-on-lan-onboard-nics).
+Planned: the NAS as a fourth device, woken through the MikroTik because it's on VLAN 20, see
+[NAS → Remote power on/off](../platforms/nas.md#remote-power-onoff-planned).
 
 | | |
 |---|---|
@@ -24,14 +26,6 @@ Set up on `docker-dev-1` and confirmed waking a node on 2026-11-27. Shutdown ove
     `cloudflare` resolver issued the Let's Encrypt certificate for `upsnap.home.capilabs.dev`.
     The SSH host keys of `pvemaster1` and `pvenode1` on VLAN 10 match the ones trusted on VLAN 40.
 
-    TODO: confirm each of these was done:
-
-    - SODOLA ports 1–3 on access VLAN 10, port 8 and MikroTik `ether8` carrying VLAN 10 tagged.
-    - `from="192.168.10.2"` in the nodes' `authorized_keys`, and the `check` test passing on all three nodes.
-    - The devices in UpSnap changed to `192.168.10.5`, `.6` and `.7`.
-    - A wake from power-off from UpSnap, including `pvemaster1`.
-    - The Technitium record for `upsnap.home.capilabs.dev` changed to `192.168.10.2`.
-    - Cleanup on `docker-dev-1` (Dokploy app deleted, `/etc/dokploy/traefik/dynamic/upsnap.yml` removed).
 
 ## How it fits together
 
@@ -85,7 +79,7 @@ curl -fs http://192.168.10.2:8090/api/health && echo
 `docker compose up` prints `Your kernel does not support memory limit capabilities or the cgroup
 is not mounted. Limitation discarded.` Raspberry Pi OS ships with the memory cgroup off, so the
 `memory: 128M` limit isn't applied (the CPU limit is). See
-[pi-1 → Docker](../platforms/pi-1.md#docker). TODO: record whether `cgroup_enable=memory` was added.
+[pi-1 → Docker](../platforms/pi-1.md#docker).
 
 Check the route and certificate (the Pi's own DNS is public, so force the address):
 
@@ -338,8 +332,9 @@ can be repeated or rolled back. Wake from the old app stops working at the switc
     sudo rm -rf /mnt/docker-storage/upsnap               # after a while, it's the backup
     ```
 
-    Delete the `Upsnap` app in Dokploy. In the repo, remove the old files:
-    `git rm -r dokploy/compose-files/projects/homelab/upsnap dokploy/traefik/dynamic/upsnap.yml`.
+    Delete the `Upsnap` app in Dokploy. In the repo, the old files
+    (`dokploy/compose-files/projects/homelab/upsnap/`, `dokploy/traefik/dynamic/upsnap.yml`) are
+    **kept as a backup** and marked retired in their headers; don't deploy them.
     Optional: take VLAN 40 off SODOLA port 8 and `ether8` (nothing else on the SODOLA uses it).
 
 **Rollback:** SODOLA ports 1–3 back to Access VLAN 40;

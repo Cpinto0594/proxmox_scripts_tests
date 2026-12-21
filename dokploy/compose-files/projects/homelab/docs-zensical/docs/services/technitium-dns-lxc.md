@@ -225,42 +225,46 @@ Store it in Infisical, e.g. `infisical:/homelab/technitium/lxc-root-password`
 
 ## Web console through Traefik
 
-The consoles are published through Dokploy's Traefik on `docker-dev-1`, on the
-`websecure` entrypoint with certificates from the `cloudflare` resolver. The config
-is a Traefik **dynamic file**; the repo copy is
-`dokploy/traefik/dynamic/technitium.yml` (named `technitium-lxc.yml` until 2026-12-19,
-when the Primary was no longer an LXC).
+The consoles are published by a Traefik **dynamic file**, `technitium.yml`, on the `websecure`
+entrypoint with certificates from the `cloudflare` resolver. The **same file** is installed on
+both Traefiks (the two repo copies are identical); edit both copies and install them on both:
 
-Install it on `docker-dev-1`, and remove the old file in the same step: both files define
-routers for the same hostnames, and Traefik would pick one at random while both exist.
+| Traefik | Installed at | Repo copy | Role |
+|---|---|---|---|
+| `pi-1` | `~/docker/traefik/config/dynamic/technitium.yml` | `pi-1/docker/traefik/config/dynamic/technitium.yml` | **Active**: the A records point here |
+| `docker-dev-1` | `/etc/dokploy/traefik/dynamic/technitium.yml` | `dokploy/traefik/dynamic/technitium.yml` | Standby |
+
+The Technitium A records for `dns`, `dns1`, `dns2` and `dns3.home.capilabs.dev` decide which one
+gets the traffic: `192.168.10.2` (`pi-1`). To switch to `docker-dev-1`, repoint them to
+`192.168.40.10`. Never give a name both IPs: browsers can hang on the dead one.
 
 ```bash
+# from the repo root: check the two copies still match
+diff pi-1/docker/traefik/config/dynamic/technitium.yml dokploy/traefik/dynamic/technitium.yml && echo same
+# pi-1 (active)
+scp pi-1/docker/traefik/config/dynamic/technitium.yml carlosp@192.168.10.2:~/docker/traefik/config/dynamic/
+# docker-dev-1 (standby)
 scp dokploy/traefik/dynamic/technitium.yml docker-dev-1:/tmp/
-ssh -t docker-dev-1 'sudo install -m 0644 /tmp/technitium.yml /etc/dokploy/traefik/dynamic/technitium.yml \
-  && sudo rm -f /etc/dokploy/traefik/dynamic/technitium-lxc.yml && rm /tmp/technitium.yml \
-  && ls /etc/dokploy/traefik/dynamic/'
+ssh -t docker-dev-1 'sudo install -m 0644 /tmp/technitium.yml /etc/dokploy/traefik/dynamic/technitium.yml && rm /tmp/technitium.yml'
 ```
 
-Traefik reloads the folder on its own. Check `docker logs --since 2m dokploy-traefik` for
-errors, and the dashboard for the `technitium@file` failover service.
-
-Since 2026-12-19 this file routes only the two **Secondaries** (the LXCs). The Primary
-(`dns1`, [`pi-1`](../platforms/pi-1.md), `192.168.10.2`) was removed from it. TODO: record where
-`dns1.home.capilabs.dev` is served now (for example `pi-1`'s own Traefik) and point its
-Technitium record there.
+Traefik reloads the folder on its own. Errors show in `~/docker/traefik/logs/traefik.log` on the
+Pi (not in `docker compose logs`) and in `docker logs --since 2m dokploy-traefik` on `docker-dev-1`.
 
 | Name | Goes to | Use it for |
 |---|---|---|
-| `dns.home.capilabs.dev` | `dns2`; `dns3` while `dns2` is down | Viewing zones, logs and stats |
-| `dns2.home.capilabs.dev` | `http://192.168.10.3:5380` — LXC 108, cluster **Secondary** | Checking that replica |
-| `dns3.home.capilabs.dev` | `http://192.168.10.4:5380` — LXC 101, cluster **Secondary** | Checking that replica |
+| `dns.home.capilabs.dev` | `dns1` (Primary); `dns2` while it's down; `dns3` while both are down | Everyday use, zone edits |
+| `dns1.home.capilabs.dev` | `http://192.168.10.2:5380` — `pi-1`, cluster **Primary** | Zone edits |
+| `dns2.home.capilabs.dev` | `http://192.168.10.3:5380` — LXC 108 on `pvemaster1`, **Secondary** | Checking that replica |
+| `dns3.home.capilabs.dev` | `http://192.168.10.4:5380` — LXC 101 on `pvenode1`, **Secondary** | Checking that replica |
 
 ```mermaid
 flowchart LR
-    b[Browser] --> t[Traefik on docker-dev-1<br/>dns.home.capilabs.dev]
-    t -- dns2 healthy --> s[dns2 · Secondary<br/>LXC 108 · 192.168.10.3<br/>read-only zones]
-    t -. dns2 down .-> l[dns3 · Secondary<br/>LXC 101 · 192.168.10.4<br/>read-only zones]
-    p[dns1 · Primary<br/>pi-1 · 192.168.10.2<br/>not in this file] == cluster sync ==> s
+    b[Browser] --> t[Traefik on pi-1 · active<br/>docker-dev-1 · standby]
+    t -- dns1 healthy --> p[dns1 · Primary<br/>pi-1 · 192.168.10.2]
+    t -. dns1 down .-> s[dns2 · Secondary<br/>LXC 108 · 192.168.10.3<br/>read-only zones]
+    t -. dns1 and dns2 down .-> l[dns3 · Secondary<br/>LXC 101 · 192.168.10.4<br/>read-only zones]
+    p == cluster sync ==> s
     p == cluster sync ==> l
 ```
 
@@ -271,41 +275,32 @@ http:
   services:
     technitium:
       failover:
+        service: technitium-dns1               # Primary: pi-1 (10.2)
+        fallback: technitium-secondaries
+    technitium-secondaries:
+      failover:
         service: technitium-dns2               # Secondary: LXC 108 (10.3)
         fallback: technitium-dns3              # Secondary: LXC 101 (10.4)
-    technitium-dns2:
+    technitium-dns1:
       loadBalancer:
-        healthCheck:
-          path: /
-          interval: 10s
-          timeout: 3s
+        healthCheck: {path: /, interval: 10s, timeout: 3s}
         servers:
-          - url: "http://192.168.10.3:5380"
-    technitium-dns3:
-      loadBalancer:
-        servers:
-          - url: "http://192.168.10.4:5380"
+          - url: "http://192.168.10.2:5380"
+    # technitium-dns2 / technitium-dns3: the same, on 192.168.10.3 / 192.168.10.4
 ```
 
-- **Zones are read-only through every name here.** Both targets are Secondaries, so make
-  zone changes on the Primary's console (`http://192.168.10.2:5380`).
+- **Zone edits** work only on the Primary (`dns1`, or `dns` while the Primary is up). After a
+  failover to a Secondary, zones are read-only.
 - **Why failover, not load-balance:** a session stays on one server. Technitium sessions
   are per server, so round-robin would log you out on every switch.
-- **Health check** (`GET /` every 10 s, on `dns2`): it lets the failover notice `dns2` is
-  down and move to `dns3`. Without it the failover never switches.
+- **Health checks** (`GET /` every 10 s on each server) are what let the failovers notice a
+  server is down. Without them the failover never switches.
 - **During a failover** you log in again (sessions are per server).
-- Needs Traefik v2.6+ (Dokploy ships v3). `failover` works only in the **file**
-  provider, which is what this is. TODO: check the Traefik dashboard shows the service
-  without errors after applying.
+- `failover` works only in the **file** provider (Traefik v2.6+), which is what this is.
 
 This covers only the **web console**. DNS queries (port 53) don't go through
 Traefik (for DNS failover see [network → DNS](../network/README.md#dns) and the optional [Technitium DNS VIP](technitium-dns-ha.md)); clients get redundancy by having several server IPs as DNS servers (DHCP,
 Tailscale split DNS), and every server answers queries.
-
-The names must resolve to Traefik. If `home.capilabs.dev` has a wildcard
-(`*.home.capilabs.dev` → Traefik) nothing else is needed; otherwise add A records for
-`dns`, `dns2` and `dns3` pointing at `docker-dev-1` (`192.168.40.10`). TODO: confirm whether the
-zone uses a wildcard.
 
 Test the failover from the LAN:
 
@@ -313,16 +308,16 @@ Test the failover from the LAN:
 curl -sI https://dns.home.capilabs.dev | head -1
 ```
 
-On the Proxmox node hosting LXC 108 (only in a maintenance window):
+On `pi-1` (only in a maintenance window; DNS clients use `.3` and `.4` meanwhile):
 
 ```bash
-pct exec 108 -- systemctl stop dns
+sudo systemctl stop dns
 ```
 
-Within ~10 s `dns.home.capilabs.dev` should show `dns3`'s console. Then:
+Within ~10 s `dns.home.capilabs.dev` should show `dns2`'s console. Then:
 
 ```bash
-pct exec 108 -- systemctl start dns
+sudo systemctl start dns
 ```
 
 ## Migrating / rebuilding a server
@@ -405,7 +400,7 @@ Since 2026-12-18 (see [pi-1 → DNS migration](../platforms/pi-1.md#dns-migratio
 |---|---|---|---|
 | **Primary** | [`pi-1`](../platforms/pi-1.md) (Raspberry Pi 5, native install), `192.168.10.2` | `dns1.home.capilabs.dev` | Read/write — make every change here |
 | **Secondary** | LXC 108 on `pvemaster1`, `192.168.10.3` (the Primary until 2026-12-18) | `dns2.home.capilabs.dev` | Read-only replica |
-| **Secondary** | LXC 101, `192.168.10.4` (TODO: node) | `dns3.home.capilabs.dev` | Read-only replica |
+| **Secondary** | LXC 101 on `pvenode1`, `192.168.10.4` | `dns3.home.capilabs.dev` | Read-only replica |
 
 Check every server answers (should print the same address from each):
 
@@ -413,15 +408,12 @@ Check every server answers (should print the same address from each):
 for ip in 192.168.10.2 192.168.10.3 192.168.10.4; do nslookup dns2.home.capilabs.dev $ip | tail -2; done
 ```
 
-TODO: check each node's Administration → Cluster page lists the Primary at `.2` and the
-Secondaries at `.3` and `.4` (fix with **Edit Node** if not).
-
 On a Secondary, zones are synced from the Primary and **can't be edited** there.
 That's why the shared console name fails over instead of load-balancing (see
 [Web console through Traefik](#web-console-through-traefik)).
 
-TODO: cluster domain, and whether the web service uses a real certificate or the
-self-signed one the cluster set up.
+TODO: whether the web service uses a real certificate or the self-signed one the cluster set
+up.
 
 ### Moving the Primary role
 
@@ -436,22 +428,127 @@ Primary had to be stopped first, and whether the other Secondary followed the ne
 
 ## Upgrading Technitium
 
-Re-running the official installer upgrades in place and keeps `/etc/dns`. Keep every
-cluster node on the same version.
+Technitium upgrades in place: re-running the official installer replaces the binaries
+in `/opt/technitium/dns` and **keeps the config in `/etc/dns`** (zones, settings,
+cluster membership). Keep every cluster node on the same version.
 
-On the Primary (`pi-1`):
+| Node | Role | Where to run the upgrade | Safety net |
+|---|---|---|---|
+| LXC 108, `192.168.10.3` (`dns2`) | Secondary | `pvemaster1` (`pct exec 108`) | `pct snapshot 108` |
+| LXC 101, `192.168.10.4` (`dns3`) | Secondary | `pvenode1` (`pct exec 101`) | `pct snapshot 101` |
+| `pi-1`, `192.168.10.2` (`dns1`) | **Primary** | on the Pi | API backup `.zip` |
+
+### 1. Is there an update?
+
+The console shows a banner when one is available. From a shell (API token from
+Administration → Sessions → Create Token; don't commit it):
 
 ```bash
-curl -sSfL https://download.technitium.com/dns/install.sh | sudo bash
+TOKEN="<api token>"
+curl -s -H "Authorization: Bearer $TOKEN" http://192.168.10.2:5380/api/user/checkForUpdate | jq .response
 ```
 
-On each Secondary LXC, from its Proxmox node (108, and 101 on its node):
+`updateAvailable`, `currentVersion`, `updateVersion` and `changeLogLink` tell you
+what's coming. **Read the changelog** for breaking changes before upgrading,
+especially anything about clustering.
+
+### 2. Order: Secondaries first, then the Primary
+
+Upgrade the **Secondaries** (LXC 108, then LXC 101) first, check each, then the
+**Primary** (`pi-1`). If the new version misbehaves, the Primary is still on the old
+version, still serving DNS and still accepting zone edits. Keep the gap short so the
+cluster doesn't run mixed versions for long.
+
+TODO: confirm Technitium has no rule about upgrade order for clusters (check the
+changelog / release notes when upgrading).
+
+### 3a. Secondaries (LXC 108, LXC 101)
+
+Run on the Proxmox node that hosts the container. Example for `108`; repeat with
+`101` on its node.
+
+Snapshot first (instant on `local-lvm`, which is where the containers live). For a
+copy off the node, also `vzdump 108 --storage backups_nas --mode snapshot`.
+
+```bash
+pct snapshot 108 pre-upgrade-$(date +%Y%m%d) --description "before Technitium upgrade"
+```
+
+Upgrade:
 
 ```bash
 pct exec 108 -- bash -c 'curl -sSfL https://download.technitium.com/dns/install.sh | bash'
 ```
 
-Take a Proxmox backup or snapshot of an LXC first (`vzdump 108 --storage backups_nas --mode snapshot`).
+Check the service and DNS:
+
+```bash
+pct exec 108 -- systemctl is-active dns
+dig @192.168.10.3 example.com +short
+dig @192.168.10.3 dns1.home.capilabs.dev +short
+```
+
+### 3b. Primary (`pi-1`)
+
+There's no snapshot on the Pi, so take a full Technitium backup first (same call as
+in [Migrating / rebuilding a server](#migrating-rebuilding-a-server)) and keep it on
+the microSD:
+
+```bash
+# on pi-1
+TOKEN="<api token>"
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://192.168.10.2:5380/api/settings/backup?zones=true&allowedZones=true&blockedZones=true&dnsSettings=true&logSettings=true&authConfig=true&apps=true&scopes=true" \
+  -o /mnt/sdcard/technitium-backup-$(date +%Y%m%d).zip
+ls -l /mnt/sdcard/technitium-backup-*.zip          # not a few bytes
+```
+
+Upgrade and check:
+
+```bash
+curl -sSfL https://download.technitium.com/dns/install.sh | sudo bash
+systemctl is-active dns
+dig @192.168.10.2 example.com +short
+dig @192.168.10.2 dns1.home.capilabs.dev +short
+```
+
+### 4. After all three
+
+Open each console (`dns1`, `dns2`, `dns3`) and check the version in the footer. On the
+Primary, check Administration → Cluster shows every node healthy.
+
+The DNS service restarts during the install, so that server stops answering for a few
+seconds. Every lab client lists `.2`, `.3` and `.4`, so it falls back to another server.
+
+### 5. Clean up
+
+Once all servers have run fine for a few days, delete the LXC snapshots (they grow as
+the disk changes):
+
+```bash
+pct listsnapshot 108
+pct delsnapshot 108 pre-upgrade-YYYYMMDD
+```
+
+### Rolling back
+
+**A Secondary (LXC):** roll the container back to its snapshot, then resync it from the
+Primary (Administration → Cluster → Resync):
+
+```bash
+pct stop 108
+pct rollback 108 pre-upgrade-YYYYMMDD
+pct start 108
+```
+
+**The Primary (`pi-1`):** there's no snapshot, and the installer always installs the
+latest version. TODO: work out how to reinstall the previous version on the Pi (or
+promote a Secondary that is still on it, see [Moving the Primary role](#moving-the-primary-role)),
+then restore the backup `.zip` from `/mnt/sdcard` in the console (TODO: confirm the menu path).
+
+!!! warning
+    A rollback also rolls back **config**, not just the version: zone edits made on
+    the Primary after the snapshot or backup are lost.
 
 ## Troubleshooting
 

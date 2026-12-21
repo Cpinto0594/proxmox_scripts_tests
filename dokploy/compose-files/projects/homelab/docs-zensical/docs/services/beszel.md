@@ -2,6 +2,11 @@
 
 Lightweight server and container monitoring: a hub with the dashboard and one agent per Swarm node.
 
+!!! note "Second install on `pi-1`"
+    The Raspberry Pi has its own, separate hub and agent (`beszel-pi.home.capilabs.dev`, since
+    2026-12-20), so it keeps working while the cluster is off. It uses Beszel's own login, not
+    authentik. See [pi-1 → Beszel](../platforms/pi-1.md#beszel).
+
 | | |
 |---|---|
 | Compose | `dokploy/compose-files/projects/homelab/beszel/compose.yml` |

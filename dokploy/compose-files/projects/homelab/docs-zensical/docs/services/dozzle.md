@@ -2,6 +2,11 @@
 
 Real-time log viewer for every container in the Swarm.
 
+!!! note "Second install on `pi-1`"
+    The Raspberry Pi has its own Dozzle (`dozzle-pi.home.capilabs.dev`, since 2026-12-20) for its
+    own containers, with Dozzle's own login instead of authentik. See
+    [pi-1 → Dozzle](../platforms/pi-1.md#dozzle).
+
 | | |
 |---|---|
 | Compose | `dokploy/compose-files/projects/homelab/dozzle/compose.yml` |

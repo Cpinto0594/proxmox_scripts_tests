@@ -9,9 +9,9 @@ shutdown and monitoring running while the Proxmox nodes are down.
     `192.168.10.4`, then the same day to `192.168.10.2`, swapped with LXC 108 (now `.4`), see
     [Network](#network). Technitium is installed and has been the cluster **Primary** since
     2026-12-18. Docker and [Traefik](#traefik) run since 2026-12-18.
-    [UpSnap](#upsnap) moved here from `docker-dev-1` on 2026-12-19. [Dockge](#dockge) runs since
-    2026-12-20. Tailscale, NUT and Uptime
-    Kuma aren't installed yet. See [next steps](#next-steps).
+    [UpSnap](#upsnap) moved here from `docker-dev-1` on 2026-12-19. [Dockge](#dockge),
+    [Beszel](#beszel), [Dozzle](#dozzle) and [Tailscale](#tailscale) run since 2026-12-20. NUT,
+    Uptime Kuma and the Technitium backups are deferred (2026-12-20). See [next steps](#next-steps).
 
 ## Purpose
 
@@ -32,17 +32,19 @@ flowchart LR
     upsnap == wake / shutdown ==> pve
 ```
 
-Technitium and UpSnap are running. The other three are planned.
+Technitium, UpSnap and Tailscale are running. NUT and Uptime Kuma are deferred.
 
 - **DNS:** the Technitium cluster **Primary** since 2026-12-18, on `192.168.10.2` (the address
   every client uses first), so name resolution and zone edits survive a full Proxmox outage. The
   Secondaries are LXC 108 (`192.168.10.3`) and LXC 101 (`192.168.10.4`), on Proxmox. See
   [DNS migration](#dns-migration) and [Technitium DNS (LXC)](../services/technitium-dns-lxc.md).
-- **Remote access:** a Tailscale subnet router that keeps working when the cluster is off.
-  Today only the Proxmox nodes advertise routes (see [subnet routes](../inventory/ip-plan.md#subnet-routes)).
+- **Remote access:** a [Tailscale](#tailscale) subnet router that keeps working when the cluster
+  is off, installed 2026-12-20 (see [subnet routes](../inventory/ip-plan.md#subnet-routes)).
 - **UPS:** NUT client or server for UPS-triggered shutdowns of the Proxmox nodes. TODO:
   check whether the Forza BT-601 has a USB data port NUT supports.
 - **Monitoring:** Uptime Kuma, outside the cluster so it can report the cluster being down.
+  [Beszel](#beszel) (its own hub, separate from the Swarm one) runs here since 2026-12-20 for the
+  Pi's own CPU, memory, disk and container stats.
 - **Wake-on-LAN:** [UpSnap](../services/upsnap.md) since 2026-12-19, so every Proxmox node can be
   woken (and shut down) while the cluster is off. See [UpSnap](#upsnap).
 
@@ -56,7 +58,7 @@ Technitium and UpSnap are running. The other three are planned.
 | Storage (boot) | ADATA LEGEND 710 NVMe, 238.5 GB, on the P33. It's not a registered HAT+, so `PCIE_PROBE=1` is required (see [NVMe boot](#nvme-boot)) |
 | Storage (extra) | microSD, about 238 GB, ext4, mounted at `/mnt/sdcard`, backups only |
 | Cooling | Pi 5 Active Cooler with PWM fan. One came with each kit. TODO: confirm which one is installed |
-| Power | CanaKit 45 W USB-C PD supply with PiSwitch (inline on/off switch). Measured 5.18 V on the 5 V rail, `get_throttled` = `0x0`. TODO: confirm it's on the UPS |
+| Power | CanaKit 45 W USB-C PD supply with PiSwitch (inline on/off switch). Measured 5.18 V on the 5 V rail, `get_throttled` = `0x0` |
 | Network | Wired Ethernet, `eth0`, MAC `98:fe:54:19:79:69`, on MikroTik `ether7` (access VLAN 10) |
 
 !!! warning "Power"
@@ -129,10 +131,6 @@ flowchart LR
     gw --> other[VLANs 1/20/30/40<br/>internet]
 ```
 
-- TODO: confirm `eth0-vlan10` has `autoconnect yes` and priority `10`, and `Wired connection 1`
-  has `autoconnect no` (commands below), then check the Pi comes back on `192.168.10.2` after a reboot.
-- TODO: confirm the Pi reaches the other VLANs and the internet from VLAN 10 (`ping 192.168.40.10`,
-  `ping 1.1.1.1`).
 - With public resolvers, `*.home.capilabs.dev` resolves to Cloudflare, not Traefik (see
   [gotchas](../gotchas.md#proxmox-storage-network)). Use Technitium for anything that calls a
   homelab hostname.
@@ -273,8 +271,7 @@ A Technitium cluster node's IP is stored in the cluster, so after changing it al
 
 ## Remote access
 
-- **SSH** with a key. TODO: disable password login once key login is confirmed
-  (`PasswordAuthentication no` in `/etc/ssh/sshd_config.d/`).
+- **SSH** with a key.
 - **Raspberry Pi Connect** (`rpi-connect`) for a remote shell and screen sharing. Screen sharing
   needs the desktop session running (autologin) and the full `rpi-connect` package, not
   `rpi-connect-lite`.
@@ -289,8 +286,19 @@ rpi-connect status
 Status checked: signed in, screen sharing and remote shell both allowed.
 
 Connect depends on Raspberry Pi's cloud service and on a working gateway and DNS, so it's a
-convenience, not the main access path. Tailscale is planned as the primary path. Since the move
-to VLAN 10, SSH also works over the existing Tailscale subnet route (`192.168.10.0/24`).
+convenience, not the main access path. [Tailscale](#tailscale) (since 2026-12-20) is the primary
+path. SSH also works over the Tailscale subnet route `192.168.10.0/24`.
+
+### Tailscale
+
+Installed on the Pi on 2026-12-20, so remote access keeps working while the Proxmox nodes are off
+(until then only the Proxmox nodes were subnet routers).
+
+```bash
+# on pi-1: check
+tailscale status
+tailscale debug prefs | grep -A5 AdvertiseRoutes
+```
 
 ## Cooling
 
@@ -373,10 +381,7 @@ flowchart LR
 0. **Done 2026-12-18:** swap the IPs so the Pi has `192.168.10.2`, the address clients already
    use first (see [Changing the IP](#changing-the-ip)). LXC 108 moved to `192.168.10.4` through a
    temporary `.50`. Because of this, DHCP, the Proxmox nodes, Tailscale split DNS and Traefik
-   don't need re-pointing after the promotion. TODO: confirm LXC 108's own cluster node IP was
-   changed to `.4` (its console → Administration → Cluster → self node → **Edit Node**) and that
-   `192.168.10.3` lists the Primary at `.4`. Until Technitium runs on the Pi, `.2` doesn't
-   answer DNS and clients fall back to `.3`.
+   don't need re-pointing after the promotion.
 1. Back up the current Primary (API backup, see
    [Technitium DNS (LXC)](../services/technitium-dns-lxc.md#migrating-rebuilding-a-server))
    and snapshot LXC 108:
@@ -402,7 +407,7 @@ flowchart LR
 4. Join the cluster from the Pi's console (`http://192.168.10.2:5380`): Administration → Cluster
    → Join, Primary URL `https://192.168.10.4:53443/` (LXC 108), a Primary admin login, "Ignore Certificate
    Validation Errors" while the cluster uses its self-signed certificate. Joining overwrites the
-   Pi's settings. The node name must be a subdomain of the cluster domain (TODO: cluster domain).
+   Pi's settings. The node name must be a subdomain of the cluster domain.
 5. Promote the Pi (its own node menu → **Promote To Primary**). TODO: check whether this works
    with LXC 108 still running (otherwise `pct stop 108` first), and whether `192.168.10.3` follows
    the new Primary by itself (otherwise *Edit Node* on it).
@@ -446,7 +451,7 @@ cat /boot/firmware/cmdline.txt                   # still ONE line
 sudo reboot
 ```
 
-TODO: record whether this was done. After it, recreate containers with a limit
+After it, recreate containers with a limit
 (`docker compose up -d --force-recreate`) and check `docker inspect <name> --format '{{.HostConfig.Memory}}'`.
 
 ## Traefik
@@ -465,7 +470,7 @@ files written in this repo are under `pi-1/docker/traefik/config/dynamic/` (so f
 | Dashboard | `https://traefik-pi.home.capilabs.dev` (Technitium A record → `192.168.10.2`), `http://192.168.10.2:8080/dashboard/` |
 | API | `http://192.168.10.2:8080/api/http/routers/<name>@file` (router status and errors) |
 | Logs | `~/docker/traefik/logs/traefik.log` (`log.filePath: /var/log/traefik/traefik.log`, level `INFO`). **Not** in `docker compose logs`, which stays empty |
-| File routes | `dashboard.yml`, `upsnap.yml` ([UpSnap](#upsnap)), plus `technitium-*` and `kvm-local` routers seen in the log on 2026-12-19. TODO: list the files in `config/dynamic/` |
+| File routes | `config/dynamic/` in the repo copy (`pi-1/docker/traefik/config/dynamic/`): `middlewares.yml` (`secure-headers`), `dashboard.yml`, `upsnap.yml` ([UpSnap](#upsnap)), `technitium.yml` (`dns`, `dns1`–`dns3` consoles), `kvm.yml` (`kvm-local`) |
 
 ```
 ~/docker/traefik/
@@ -514,11 +519,11 @@ ERR Router uses a nonexistent certificate resolver certificateResolver=cloudflar
 ```
 
 After the path was fixed the `cloudflare` resolver issued `upsnap.home.capilabs.dev` within a
-minute. TODO: record the `storage:` value that fixed it.
+minute. The repo copy of `config/traefik.yml` has `storage: /certs/acme.json` (`./certs` is
+mounted at `/certs`).
 
 `config/traefik.yml` also had a second resolver, `letsencrypt` (HTTP-01 on `web`, copied from
-Dokploy's config), referenced on line 18 as `certResolver: letsencrypt` (TODO: confirm it's the
-`websecure` entrypoint's default `http.tls.certResolver`, as in Dokploy's config). Its
+Dokploy's config), referenced on line 18 as `certResolver: letsencrypt`. Its
 storage file doesn't exist either, so it logs `The ACME resolve is skipped ... resolver=letsencrypt`
 and `HTTP challenge is not enabled ... acme-http@internal`. It can't work for `home.capilabs.dev`
 names anyway: HTTP-01 needs Let's Encrypt to reach the Pi on port 80 from the internet. The plan is
@@ -534,7 +539,7 @@ docker compose restart traefik
 sleep 10 && sudo tail -20 logs/traefik.log | grep -E 'ERR|WRN'     # expect nothing
 ```
 
-TODO: record whether this was done. Both resolvers use Let's Encrypt as the CA; they only differ in
+Both resolvers use Let's Encrypt as the CA; they only differ in
 the challenge (`cloudflare` = DNS-01, works for LAN-only names; `letsencrypt` = HTTP-01, needs
 port 80 open from the internet).
 
@@ -619,15 +624,95 @@ second Traefik on 80/443 to the DNS server (see [why](../services/dockge.md#why-
 
 Edits made in the UI change only the Pi's copy: copy them back to `pi-1/docker/<stack>/` and commit.
 
+## Beszel
+
+A separate [Beszel](../services/beszel.md) hub and agent for the Pi, deployed 2026-12-20. It's
+independent of the Swarm Beszel (`beszel.home.capilabs.dev`): its own hub, data, users and alerts,
+so the Pi's dashboard and alerts keep working while the cluster is off. Login is Beszel's own,
+not authentik (authentik runs on the cluster).
+
+| Item | Detail |
+|---|---|
+| Folder | `~/docker/beszel/` (`compose.yml`, `.env`, `hub_data/`, `agent_data/`, `socket/`), from `pi-1/docker/beszel/` in the repo |
+| Version | `henrygd/beszel:0.19.0`, `henrygd/beszel-agent:0.19.0-alpine` (same version as the Swarm Beszel; keep hub and agent equal). The agent uses the `-alpine` variant because only it includes `smartctl` for S.M.A.R.T. |
+| URL | `https://beszel-pi.home.capilabs.dev` (Traefik labels, router `beszel-pi-local`) |
+| Fallback | `ssh -L 8091:127.0.0.1:8091 carlosp@192.168.10.2`, then `http://localhost:8091` |
+| Hub ↔ agent | System `pi-1`, host `/beszel_socket/beszel.sock` (unix socket in `./socket`); the agent also connects to the hub on `127.0.0.1:8091`. Nothing listens on the LAN (`192.168.10.2:8090` is UpSnap) |
+| Agent | host network (real NIC stats), `docker.sock` read-only for per-container stats |
+| Disks | root (NVMe) and `sdcard` (`/mnt/sdcard/.beszel` → `/extra-filesystems/sdcard`) |
+| Login | Beszel's own admin user; password is the owner's usual homelab admin password (not written here) |
+| Secrets | Agent `KEY`/`TOKEN` in `~/docker/beszel/.env` (chmod 600) on the Pi, token in `infisical:/homelab/beszel-pi/agent-token` |
+| Alerts | Hub → Settings → Notifications |
+
+```mermaid
+flowchart LR
+    user[Browser<br/>LAN / Tailscale] -->|beszel-pi.home.capilabs.dev| traefik[Traefik<br/>pi-1]
+    traefik -->|proxy network :8090| hub[beszel-hub]
+    hub -->|unix socket ./socket| agent[beszel-agent<br/>host network]
+    agent -.->|WebSocket 127.0.0.1:8091| hub
+    agent -->|docker.sock ro| docker[Docker Engine]
+```
+
+**NVMe health (S.M.A.R.T.)** shows in the hub since 2026-12-20. It needs three things on the agent
+(see [Beszel: S.M.A.R.T. data](https://beszel.dev/guide/smart-data)):
+
+- the `-alpine` image: the default `henrygd/beszel-agent` image has no `smartctl`, and the list
+  stays empty with no error in the log;
+- the controller device `/dev/nvme0` (not a partition). Some drives only answer on the namespace:
+  map `/dev/nvme0n1:/dev/nvme0` then;
+- `cap_add: SYS_RAWIO, SYS_ADMIN`.
+
+```bash
+# on pi-1: check from inside the agent
+docker exec beszel-agent smartctl --version | head -1   # 7.0 or newer
+docker exec beszel-agent smartctl --scan
+docker exec beszel-agent smartctl -H /dev/nvme0         # PASSED
+```
+
+Update hub and agent together (change both tags in `pi-1/docker/beszel/compose.yml`, commit, then):
+
+```bash
+# on pi-1: same tags as in the repo
+cd ~/docker/beszel
+sed -i 's|:0.19.0|:<new>|g' compose.yml
+docker compose pull && docker compose up -d
+```
+
+## Dozzle
+
+A separate [Dozzle](../services/dozzle.md) for the Pi's container logs, deployed 2026-12-20. Not
+connected to the Swarm Dozzle, and it uses Dozzle's own login (`users.yml`), not authentik, so it
+works while the cluster is off.
+
+| Item | Detail |
+|---|---|
+| Folder | `~/docker/dozzle/` (`compose.yml`, `.env`, `data/users.yml`), from `pi-1/docker/dozzle/` in the repo |
+| Image | `amir20/dozzle:latest` |
+| URL | `https://dozzle-pi.home.capilabs.dev` (Traefik labels, router `dozzle-pi-local`) |
+| Login | `DOZZLE_AUTH_PROVIDER=simple`, user in `data/users.yml` (chmod 600); password is the owner's usual homelab admin password (not written here) |
+| Actions | `DOZZLE_ENABLE_ACTIONS=false` (no start/stop from the UI) |
+
+Change or add a user (the password is typed, not kept in shell history):
+
+```bash
+# on pi-1
+cd ~/docker/dozzle
+read -s -p "Dozzle password: " DOZZLE_PW; echo
+docker run --rm amir20/dozzle:latest generate \
+  --name "Admin" --email admin@home.capilabs.dev --password "$DOZZLE_PW" admin > data/users.yml
+unset DOZZLE_PW; chmod 600 data/users.yml
+docker compose restart dozzle
+```
+
 ## Next steps
 
-1. Soak test: a few cold boots, then check `dmesg` for NVMe errors.
-2. Confirm the network checks in [Network](#network) (autoconnect, reboot, other VLANs, internet).
+1. ~~Soak test: a few cold boots, then check `dmesg` for NVMe errors.~~ Done 2026-12-20.
+2. ~~Confirm the network checks in [Network](#network).~~ Done 2026-12-20.
 3. ~~[DNS migration](#dns-migration): install Technitium, join the cluster, promote to
    Primary.~~ Done 2026-12-18.
-4. Install Tailscale and advertise the subnet routes (approve them in the admin console).
-5. Configure NUT against the UPS.
-6. Install Uptime Kuma with Slack alerts.
-7. Back up the Technitium configuration to `/mnt/sdcard` and to the NAS.
+4. ~~Install Tailscale and advertise the subnet routes.~~ Done 2026-12-20.
+5. Configure NUT against the UPS. Deferred 2026-12-20.
+6. Install Uptime Kuma with Slack alerts. Deferred 2026-12-20.
+7. Back up the Technitium configuration to `/mnt/sdcard` and to the NAS. Deferred 2026-12-20.
 
 Tracked in [open items](../open-items.md).

@@ -38,13 +38,13 @@ One row per NIC. USB adapter MACs are taken from their `enx<mac>` interface name
 
 | Device | Details |
 |---|---|
-| UGREEN DXP2800 (NAS) | UGOS Pro. 2× 4 TB CMR HDD, RAID 1. WD Red SN700 NVMe installed (TODO: confirm its role). 256 GB M.2 SSD installed and in use as the SSD cache (TODO: confirm read-only or read-write). NFS shared storage for the cluster. |
+| UGREEN DXP2800 (NAS) | UGOS Pro. 2× 4 TB CMR HDD, RAID 1. WD Red SN700 NVMe installed (TODO: confirm its role). 256 GB M.2 SSD installed and in use as the SSD cache (TODO: confirm read-only or read-write). NFS shared storage for the cluster. See [NAS](../platforms/nas.md) (remote power on/off planned). |
 
 ## Network
 
 | Device | Details |
 |---|---|
-| MikroTik CRS310-8G+2S+IN | Core switch/router, VLANs + inter-VLAN routing. Management IP `192.168.1.2` (VLAN 1). Replaced a defective TRENDnet TEG-3102WS. Admin password: TODO store in Infisical (e.g. `infisical:/homelab/network/mikrotik-admin-password`). |
+| [MikroTik CRS310-8G+2S+IN](../network/mikrotik.md) | Core switch/router, VLANs + inter-VLAN routing. Management IP `192.168.1.2` (VLAN 1). Replaced a defective TRENDnet TEG-3102WS. Admin password: TODO store in Infisical (e.g. `infisical:/homelab/network/mikrotik-admin-password`). |
 | SODOLA SL902-SWTGW218AS | Managed switch, web UI at `192.168.1.3` (VLAN 1). TODO: confirm port layout (believed 8× 2.5G RJ45 + 1× 10G SFP+), its role, and what's on ports 4–7. VLANs: ports 1–3 access VLAN 40, port 8 trunk (VLAN 1 native, 40 tagged), the rest access VLAN 1 (2026-11-27). Uplink: SODOLA port 8 ↔ MikroTik `ether8`. Ports 1–3: the Proxmox hosts' onboard 1G NICs, see [SODOLA port map](#sodola-port-map). Web UI login: user `carlosp`, password is the owner's usual homelab admin password (not written here). TODO: store it in Infisical (e.g. `infisical:/homelab/network/sodola-admin-password`). |
 | Cabling | Cat5e — confirmed sufficient for 2.5G |
 | Workstation | Realtek 2.5GbE NIC |
