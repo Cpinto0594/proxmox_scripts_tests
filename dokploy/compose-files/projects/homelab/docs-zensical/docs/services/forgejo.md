@@ -11,7 +11,7 @@ Self-hosted Git forge: repos, package registry and Forgejo Actions CI. Replaced 
 | URLs | `https://forgejo.homelab.capilabs.dev` (public, tunnel), `https://forgejo.home.capilabs.dev` (local) |
 | Git over SSH | port `2222`, published in host mode on `docker-worker-1` (doesn't go through the tunnel) |
 | Data | binds under `/mnt/docker-storage/forgejo/` (`data`, `db`, `redis`), runners under `/mnt/docker-storage/forgejo-runner{1,2}/data` |
-| Secrets | `.env.sample` in the compose dir. TODO: confirm Infisical paths (e.g. `infisical:/homelab/forgejo/db-password`) |
+| Secrets | `.env.sample` in the compose dir; values in `infisical:/homelab/forgejo/` (`POSTGRES_USER` / `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `ADMIN_USERNAME` / `ADMIN_PASSWORD`, `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET`), see the [secrets inventory](infisical-secrets.md#forgejo) |
 
 ## Stack
 

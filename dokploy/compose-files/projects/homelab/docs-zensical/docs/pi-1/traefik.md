@@ -10,7 +10,7 @@ files written in this repo are under `pi-1/docker/traefik/config/dynamic/` (so f
 | Image | `traefik:v3.6.25`, the same version as `dokploy-traefik` on `docker-dev-1` |
 | Ports | 80, 443 (tcp+udp, HTTP/3), 8080 (dashboard, LAN / Tailscale only) |
 | Docker network | `proxy`, external: `docker network create proxy` once |
-| Certificates | `cloudflare` certresolver, DNS challenge, `CF_DNS_API_TOKEN` in `~/docker/traefik/.env`. TODO: Infisical path of the token |
+| Certificates | `cloudflare` certresolver, DNS challenge, `CF_DNS_API_TOKEN` in `~/docker/traefik/.env`, stored at `infisical:/homelab/traefik-pi/CF_DNS_API_TOKEN` |
 | Dashboard | `https://traefik-pi.home.capilabs.dev` (Technitium A record → `192.168.10.2`), `http://192.168.10.2:8080/dashboard/` |
 | API | `http://192.168.10.2:8080/api/http/routers/<name>@file` (router status and errors) |
 | Logs | `~/docker/traefik/logs/traefik.log` (`log.filePath: /var/log/traefik/traefik.log`, level `INFO`). **Not** in `docker compose logs`, which stays empty |

@@ -6,6 +6,47 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-21 — Homelab credentials loaded into Infisical
+
+**What:**
+
+- **Credentials stored (by the owner)** from the [secrets inventory](services/infisical-secrets.md)
+  with a throwaway seed script (not in the repo: it held the values). Projects `homelab`,
+  `tenantos`, `mine`; environment `prod`; one folder per service under `/`.
+- **Path scheme settled:** `infisical:/<project>/<folder>/<KEY>`. The key is the env var the app
+  reads; otherwise the name in `UPPER_SNAKE`. Usernames were added next to every password
+  (`<PREFIX>_USERNAME`, or the app's env var such as `PG_USER` / `POSTGRES_USER`).
+- **Docs updated to the real paths.** The inventory now lists the username and secret path of every
+  credential and what's stored (key names checked against Infisical on 2026-12-21, values never
+  read). The old kebab-case paths (`infisical:/homelab/authentik/secret-key`, …) were replaced on
+  every page that used them.
+- **CLI version problem found:** CLI 0.46.3 failed with `CallGetRawSecretsV3 Unsuccessful response`.
+  CLI 0.43.134+ calls `/api/v4/secrets`, which server `v0.135.0` doesn't have (404). Found by testing
+  downloaded CLI versions against the server; 0.43.133 is the last one that uses the old route. The
+  owner installed 0.43.133 and loaded the secrets with it.
+
+**Why:** the docs referenced Infisical paths that didn't exist yet; now every credential has a real
+path, so pages can point to it instead of "the owner's usual password".
+
+**Files:** `docs-zensical/docs/services/infisical-secrets.md`, `services/infisical.md`,
+`gotchas.md`, `open-items.md`, `README.md`, `inventory/hardware.md`, `network/mikrotik.md`,
+`services/authentik.md`, `services/beszel.md`, `services/cloudflared.md`, `services/databasus.md`,
+`services/dockge.md`, `services/dozzle.md`, `services/forgejo.md`,
+`services/technitium-dns-ha.md`, `services/technitium-dns-lxc.md`, `pi-1/beszel.md`,
+`pi-1/traefik.md`, `worklog.md`. Changes outside the repo: Infisical (folders and secrets), CLI
+pinned to 0.43.133 on the owner's workstation.
+
+**Follow-ups:**
+
+- [ ] Store the rows still marked ☐ in the inventory.
+- [ ] Document `PROXMOX_VE_CERT_ISSUER_TOKEN` and `HOMELAB_IDENTITY_SECRET`.
+- [ ] Delete `/Authentic` (after checking it matches `/authentik`) and the empty `/FOLDERNAME`
+  folders.
+- [ ] Upgrade the Infisical server, then unpin the CLI.
+- [ ] Delete the seed script and the test CLI downloads from the workstation.
+
+---
+
 ## 2026-12-21 — MikroTik services hardened; restore script
 
 **What:**

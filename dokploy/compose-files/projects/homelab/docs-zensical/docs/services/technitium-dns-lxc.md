@@ -145,8 +145,8 @@ Container image - number or name [debian-12-standard_12.7-1_amd64.tar.zst]:
 | `FORWARDERS` / `FORWARDER_PROTOCOL` | `1.1.1.1,8.8.8.8` / `Udp` | |
 | `RECURSION` | `AllowOnlyForPrivateNetworks` | |
 | `ENABLE_BLOCKING` / `BLOCK_LIST_URLS` | `true` / none | |
-| `ADMIN_PASSWORD` | prompted (hidden, asked twice), no default | Min. 8 chars. Store it in Infisical, e.g. `infisical:/homelab/technitium/admin-password` (TODO: confirm path) |
-| `ROOT_PASSWORD` | prompted (hidden, asked twice), no default | Container OS `root` password. Min. 8 chars, no newline. Store it in Infisical, e.g. `infisical:/homelab/technitium/lxc-root-password` (TODO: confirm path) |
+| `ADMIN_PASSWORD` | prompted (hidden, asked twice), no default | Min. 8 chars. Stored at `infisical:/homelab/technitium/ADMIN_PASSWORD` (user: `ADMIN_USERNAME`) |
+| `ROOT_PASSWORD` | prompted (hidden, asked twice), no default | Container OS `root` password. Min. 8 chars, no newline. Stored at `infisical:/homelab/technitium/ROOT_PASSWORD` (user: `ROOT_USERNAME`) |
 | `RESTORE_BACKUP` | none | Technitium backup `.zip` to restore |
 | `FORCE` | `0` | `1` skips the "IP already answers ping" check |
 
@@ -220,8 +220,8 @@ no root password. Set one inside `pct enter`:
 passwd
 ```
 
-Store it in Infisical, e.g. `infisical:/homelab/technitium/lxc-root-password`
-(TODO: confirm path).
+Store it in Infisical at `infisical:/homelab/technitium/ROOT_PASSWORD` (one per LXC,
+`ROOT_PASSWORD_108` / `ROOT_PASSWORD_101`, if they differ).
 
 ## Web console through Traefik
 

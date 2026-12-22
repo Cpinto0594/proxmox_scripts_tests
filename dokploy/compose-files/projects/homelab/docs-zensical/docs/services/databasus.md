@@ -28,7 +28,7 @@ add it (or document where it lives).
 export POSTGRES_USER=<admin-role>          # a role that can CREATE ROLE
 export POSTGRES_DB=tenantos_registrar
 export DATABASUS_BACKUP_USER=databasus_backups
-export DATABASUS_BACKUP_PASSWORD='<from Infisical>'   # TODO: confirm the Infisical path
+export DATABASUS_BACKUP_PASSWORD='<from Infisical>'   # infisical:/tenantos/registrar-db/DATABASUS_BACKUP_PASSWORD
 export PGHOST=192.168.40.115 PGPORT=5432 PGPASSWORD='<admin password>'
 sh ./init-db-script.sh
 ```

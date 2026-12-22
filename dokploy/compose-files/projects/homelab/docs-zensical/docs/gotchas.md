@@ -54,6 +54,11 @@ Hard-won lessons. Check here before debugging.
 - **HTTP-01 can't issue certificates for `home.capilabs.dev` names.** Let's Encrypt would have to reach the Pi on port 80 from the internet, and on public DNS those names point to Cloudflare. A resolver with `httpChallenge` that's skipped also logs `HTTP challenge is not enabled ... acme-http@internal`. Use the DNS-01 `cloudflare` resolver (also Let's Encrypt).
 - **Raspberry Pi Connect screen sharing needs the desktop image**, a running desktop session (autologin) and the full `rpi-connect` package, not `rpi-connect-lite`.
 
+## Infisical
+
+- **Newer CLIs don't work with the `v0.135.0` server.** CLI 0.43.134+ reads secrets from `/api/v4/secrets`; the server answers `404 Route GET:/api/v4/secrets ... not found`, shown as `unable to retrieve secrets [err=CallGetRawSecretsV3 Unsuccessful response`. `secrets set` fails too (it reads the folder first). Folder commands still work, which hides the cause. Pin CLI 0.43.133 and log in again: the older CLI doesn't see a login made by a newer one. See [Infisical](services/infisical.md#cli-version).
+- **`infisical secrets set` prints the values it stored.** Send its output to `/dev/null` when someone can see the screen.
+
 ## Proxmox / storage / network
 
 - **macOS blocks apps from the LAN without the "Local Network" permission.** On 2026-12-20 the browser showed `ERR_ADDRESS_UNREACHABLE` for `http://192.168.1.2` (MikroTik) while `curl` in the terminal got a 200 from the same Mac, which looks like a router lockout but isn't. Fix: System Settings → Privacy & Security → Local Network → turn on the browser (and WinBox), then quit and reopen it. WinBox: connect by IP (`192.168.1.2`); connecting by MAC address from the Mac failed with `ERR: Device not responding` even with the router reachable. When a LAN device "can't be reached", test from the terminal first (`curl -s -o /dev/null -w '%{http_code}\n' http://<ip>/`, `nc -vz <ip> 22`).

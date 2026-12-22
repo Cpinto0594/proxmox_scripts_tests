@@ -44,8 +44,8 @@ One row per NIC. USB adapter MACs are taken from their `enx<mac>` interface name
 
 | Device | Details |
 |---|---|
-| [MikroTik CRS310-8G+2S+IN](../network/mikrotik.md) | Core switch/router, VLANs + inter-VLAN routing. Management IP `192.168.1.2` (VLAN 1). Replaced a defective TRENDnet TEG-3102WS. Admin password: TODO store in Infisical (e.g. `infisical:/homelab/network/mikrotik-admin-password`). |
-| SODOLA SL902-SWTGW218AS | Managed switch, web UI at `192.168.1.3` (VLAN 1). TODO: confirm port layout (believed 8× 2.5G RJ45 + 1× 10G SFP+), its role, and what's on ports 4–7. VLANs: ports 1–3 access VLAN 40, port 8 trunk (VLAN 1 native, 40 tagged), the rest access VLAN 1 (2026-11-27). Uplink: SODOLA port 8 ↔ MikroTik `ether8`. Ports 1–3: the Proxmox hosts' onboard 1G NICs, see [SODOLA port map](#sodola-port-map). Web UI login: user `carlosp`, password is the owner's usual homelab admin password (not written here). TODO: store it in Infisical (e.g. `infisical:/homelab/network/sodola-admin-password`). |
+| [MikroTik CRS310-8G+2S+IN](../network/mikrotik.md) | Core switch/router, VLANs + inter-VLAN routing. Management IP `192.168.1.2` (VLAN 1). Replaced a defective TRENDnet TEG-3102WS. Admin login: `infisical:/homelab/network/MIKROTIK_ADMIN_USERNAME`, `infisical:/homelab/network/MIKROTIK_ADMIN_PASSWORD`. |
+| SODOLA SL902-SWTGW218AS | Managed switch, web UI at `192.168.1.3` (VLAN 1). TODO: confirm port layout (believed 8× 2.5G RJ45 + 1× 10G SFP+), its role, and what's on ports 4–7. VLANs: ports 1–3 access VLAN 40, port 8 trunk (VLAN 1 native, 40 tagged), the rest access VLAN 1 (2026-11-27). Uplink: SODOLA port 8 ↔ MikroTik `ether8`. Ports 1–3: the Proxmox hosts' onboard 1G NICs, see [SODOLA port map](#sodola-port-map). Web UI login: user `carlosp`, password is the owner's usual homelab admin password (not written here), in `infisical:/homelab/network/SODOLA_ADMIN_PASSWORD` (user: `infisical:/homelab/network/SODOLA_ADMIN_USERNAME`). |
 | Cabling | Cat5e — confirmed sufficient for 2.5G |
 | Workstation | Realtek 2.5GbE NIC |
 
@@ -53,7 +53,7 @@ One row per NIC. USB adapter MACs are taken from their `enx<mac>` interface name
 
 | Device | Details |
 |---|---|
-| GL.iNet Comet X (GL-RM4PE) | Quad-port IP KVM: 4× HDMI in + 1× HDMI out (local console passthrough), 4× USB-C device ports to the hosts (keyboard/mouse/virtual media), 7× USB-A host ports for peripherals, 4K@30 fps over browser or app. 1× 1 GbE RJ45 with 802.3af/at PoE in; USB-C 5 V/3 A as backup power. No Wi-Fi. IP `192.168.1.79` (VLAN 1), web UI at `https://kvm.home.capilabs.dev`. Admin password: TODO store in Infisical (e.g. `infisical:/homelab/network/kvm-admin-password`). |
+| GL.iNet Comet X (GL-RM4PE) | Quad-port IP KVM: 4× HDMI in + 1× HDMI out (local console passthrough), 4× USB-C device ports to the hosts (keyboard/mouse/virtual media), 7× USB-A host ports for peripherals, 4K@30 fps over browser or app. 1× 1 GbE RJ45 with 802.3af/at PoE in; USB-C 5 V/3 A as backup power. No Wi-Fi. IP `192.168.1.79` (VLAN 1), web UI at `https://kvm.home.capilabs.dev`. Admin login: `infisical:/homelab/network/KVM_ADMIN_USERNAME`, `infisical:/homelab/network/KVM_ADMIN_PASSWORD`. |
 
 - **Hosts on the KVM ports:** TODO: record which machine is on HDMI/USB ports 1–4 (presumably `pvemaster1`, `pvenode1`, `pvenode2`, plus one spare).
 - **Network and power:** TODO: confirm which switch port it's plugged into, and how it's powered. The MikroTik CRS310 has no PoE out (`ether1` is PoE in only), so it's on USB-C, a PoE injector, or a PoE port on the SODOLA (TODO: check whether the SODOLA has PoE).

@@ -13,7 +13,7 @@ Single sign-on for the homelab apps (OIDC / OAuth2, SAML, LDAP, forward-auth).
 | Database | **External** Postgres: database `authentik`, role `authentik`, on the [Patroni cluster](patroni-cluster-guide.md) VIP `192.168.40.120:54321` (`PG_HOST` / `PG_PORT`) |
 | Domains | `authentik.homelab.capilabs.dev` (public), `authentik.home.capilabs.dev` (local) |
 | Data | `/mnt/docker-storage/authentik/{data,certs,custom-templates}` on `docker-worker-1` |
-| Secrets | `infisical:/homelab/authentik/secret-key`, `infisical:/homelab/authentik/db-password`, `infisical:/homelab/authentik/bootstrap-password`, `infisical:/homelab/authentik/smtp-password` |
+| Secrets | `infisical:/homelab/authentik/AUTHENTIK_SECRET_KEY`, `PG_USER` / `PG_PASS`, `AUTHENTIK_BOOTSTRAP_USERNAME` / `AUTHENTIK_BOOTSTRAP_PASSWORD`, `EMAIL_USERNAME` / `EMAIL_PASSWORD` (all in `infisical:/homelab/authentik/`) |
 
 ## Layout
 
@@ -62,7 +62,7 @@ Run from any VLAN 40 host with `psql` (e.g. `pg1`). This connects through the VI
 primary. `dbadmin` is the cluster admin from the [Patroni guide](patroni-cluster-guide.md).
 
 ```bash
-# Generate the app password and store it in Infisical: infisical:/homelab/authentik/db-password
+# Generate the app password and store it in Infisical: infisical:/homelab/authentik/PG_PASS
 export AUTHENTIK_DB_PASSWORD="$(openssl rand -hex 32)"; echo "$AUTHENTIK_DB_PASSWORD"
 
 psql -h 192.168.40.120 -p 54321 -U dbadmin -d postgres \
@@ -161,7 +161,7 @@ sudo chown -R 1000:1000 /mnt/docker-storage/authentik
 ### 3. Generate the secret key
 
 ```bash
-openssl rand -base64 60 | tr -d '\n'; echo   # -> infisical:/homelab/authentik/secret-key
+openssl rand -base64 60 | tr -d '\n'; echo   # -> infisical:/homelab/authentik/AUTHENTIK_SECRET_KEY
 ```
 
 !!! warning

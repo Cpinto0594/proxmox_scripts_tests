@@ -1,7 +1,9 @@
 # Infisical (secrets)
 
 Secrets manager for the homelab. Every secret referenced in these docs as `infisical:/…` lives here.
-The full list of what should be stored, with paths, is the [secrets inventory](infisical-secrets.md).
+The full list of what's stored, with paths, is the [secrets inventory](infisical-secrets.md).
+Paths are `infisical:/<project>/<folder>/<KEY>` in the `prod` environment; projects `homelab`,
+`tenantos` and `mine`.
 
 | | |
 |---|---|
@@ -17,6 +19,13 @@ The full list of what should be stored, with paths, is the [secrets inventory](i
 The Traefik labels here are the reference dual-router pattern (public `web` router + local
 `websecure` router with the `cloudflare` cert resolver), see
 [Dokploy / Swarm](../platforms/dokploy-swarm.md).
+
+## CLI version
+
+Use CLI **0.43.133** (`sudo apt-get install -y --allow-downgrades infisical=0.43.133 && sudo apt-mark hold infisical`).
+Newer CLIs read secrets from `/api/v4/secrets`, which server `v0.135.0` doesn't have (404). See
+[gotchas](../gotchas.md#infisical) and [Adding a secret](infisical-secrets.md#adding-a-secret).
+TODO: upgrade the server image, then unpin the CLI.
 
 TODO: `ENCRYPTION_KEY` and `AUTH_SECRET` can't be stored in Infisical itself. Record where the
 offline copy is kept.

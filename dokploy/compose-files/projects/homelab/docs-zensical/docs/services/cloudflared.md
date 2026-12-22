@@ -10,7 +10,7 @@ cloudflared sends it to Traefik's `web` entrypoint (plain HTTP, Cloudflare termi
 | Node | `docker-dev-1` |
 | Container | `cloudflare_tunnel` |
 | Image | `cloudflare/cloudflared:latest` |
-| Config | `TUNNEL_TOKEN` from `CLOUDFLARE_TUNNEL_TOKEN`. TODO: confirm the Infisical path |
+| Config | `TUNNEL_TOKEN` from `CLOUDFLARE_TUNNEL_TOKEN`, stored at `infisical:/homelab/cloudflared/CLOUDFLARE_TUNNEL_TOKEN` |
 
 Public hostnames are set in the Cloudflare Zero Trust dashboard, not in this repo. See
 [Network](../network/README.md) and [Dokploy / Swarm](../platforms/dokploy-swarm.md) for the flow.

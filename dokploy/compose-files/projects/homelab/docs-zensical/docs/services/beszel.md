@@ -94,7 +94,7 @@ The mapping is attached to the provider in step 2.
 2. Set the name, group and policy engine mode as needed.
 3. Provider type **OAuth2/OpenID Connect**.
 4. Save the **Client ID** and **Client Secret**; Beszel needs both. Store the secret in
-   Infisical (`infisical:/homelab/beszel/oidc-client-secret` — TODO: confirm the path).
+   Infisical (`infisical:/homelab/beszel/OIDC_CLIENT_ID`, `infisical:/homelab/beszel/OIDC_CLIENT_SECRET`).
 5. Redirect URIs, type **Authorization**, mode **Strict**:
     - `https://beszel.homelab.capilabs.dev/api/oauth2-redirect`
     - `https://beszel.home.capilabs.dev/api/oauth2-redirect`
@@ -123,7 +123,7 @@ add only the Authorization URLs and skip any post-logout URI.
 | Field | Value |
 | --- | --- |
 | Client ID | From authentik |
-| Client secret | From authentik (`infisical:/homelab/beszel/oidc-client-secret`) |
+| Client secret | From authentik (`infisical:/homelab/beszel/OIDC_CLIENT_SECRET`) |
 | Display name | `authentik` |
 | Auth URL | `https://authentik.homelab.capilabs.dev/application/o/authorize/` |
 | Token URL | `https://authentik.homelab.capilabs.dev/application/o/token/` |

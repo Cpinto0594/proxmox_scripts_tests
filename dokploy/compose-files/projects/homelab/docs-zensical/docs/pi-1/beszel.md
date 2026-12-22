@@ -15,7 +15,7 @@ not authentik (authentik runs on the cluster).
 | Agent | host network (real NIC stats), `docker.sock` read-only for per-container stats |
 | Disks | root (NVMe) and `sdcard` (`/mnt/sdcard/.beszel` → `/extra-filesystems/sdcard`) |
 | Login | Beszel's own admin user; password is the owner's usual homelab admin password (not written here) |
-| Secrets | Agent `KEY`/`TOKEN` in `~/docker/beszel/.env` (chmod 600) on the Pi, token in `infisical:/homelab/beszel-pi/agent-token` |
+| Secrets | Agent `KEY`/`TOKEN` in `~/docker/beszel/.env` (chmod 600) on the Pi, token in `infisical:/homelab/beszel-pi/PI_AGENT_TOKEN`; admin login in `infisical:/homelab/beszel-pi/ADMIN_USERNAME` / `ADMIN_PASSWORD` |
 | Alerts | Hub → Settings → Notifications |
 
 ```mermaid

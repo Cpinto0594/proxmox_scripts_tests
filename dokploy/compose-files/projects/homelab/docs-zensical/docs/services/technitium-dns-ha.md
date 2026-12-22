@@ -72,7 +72,7 @@ flowchart LR
   General → DNS Server Local End Points), so it answers on the VIP without changes. TODO:
   confirm on each node.
 - **VRRP password:** 8 characters max, the same on all three nodes. Store it in Infisical,
-  e.g. `infisical:/homelab/technitium/keepalived-auth-pass` (TODO: confirm path). VRRP's
+  at `infisical:/homelab/technitium/VRRP_PASS` (TODO: not stored yet). VRRP's
   password is a sanity check against mistakes, not real security.
 
 ## 1. Install (all three nodes)

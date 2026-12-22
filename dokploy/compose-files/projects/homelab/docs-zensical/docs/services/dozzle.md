@@ -66,4 +66,4 @@ generate the file with `docker run --rm amir20/dozzle:latest generate admin --pa
 install it on both nodes under `/mnt/docker-storage/dozzle/`.
 
 TODO: delete the leftover `users.yml` from `/mnt/docker-storage/dozzle/` on `docker-dev-1` and
-`docker-worker-1` (the password was at `infisical:/homelab/dozzle/admin-password`).
+`docker-worker-1` (that password was never moved to Infisical).

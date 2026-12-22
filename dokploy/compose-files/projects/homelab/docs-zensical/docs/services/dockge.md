@@ -15,7 +15,7 @@ converted, so `docker compose` from the shell keeps working on the same files.
 | Traefik | `pi-1`'s Traefik, Docker labels, router `dockge-pi-local`, middleware `secure-headers@file` |
 | Host ports | `127.0.0.1:5001` only (SSH-tunnel fallback) |
 | Data | `~/docker/dockge/data` (users, settings) |
-| Login | Dockge's own admin user: username `cpinto0594@gmail.com`, password is the owner's usual homelab admin password (not written here), in `infisical:/homelab/dockge-pi/admin-password` |
+| Login | Dockge's own admin user: username `cpinto0594@gmail.com`, password is the owner's usual homelab admin password (not written here), in `infisical:/homelab/dockge-pi/ADMIN_PASSWORD` (user: `infisical:/homelab/dockge-pi/ADMIN_USERNAME`) |
 
 !!! note "Status (2026-12-20)"
     Deployed 2026-12-20, version `1.5.0`, admin user created.

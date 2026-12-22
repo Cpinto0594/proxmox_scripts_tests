@@ -2,7 +2,7 @@
 
 Documentation for the homelab: Proxmox cluster, Kubernetes, Dokploy/Docker Swarm, NAS, and networking.
 
-> **Rule:** no secrets in this repo. Reference the Infisical path instead (e.g. `infisical:/homelab/forgejo/db-password`).
+> **Rule:** no secrets in this repo. Reference the Infisical path instead (e.g. `infisical:/homelab/forgejo/POSTGRES_PASSWORD`, see the [secrets inventory](services/infisical-secrets.md)).
 > **Rule:** a change isn't done until the relevant page here is updated.
 
 ## Topology

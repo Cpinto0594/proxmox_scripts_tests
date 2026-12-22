@@ -11,7 +11,7 @@ The home router (`192.168.1.1`) stays the internet gateway and VLAN 1's DHCP ser
 | Web UI | `http://192.168.1.2` (**http only**: `www-ssl` is off, and 443 is taken by `reverse-proxy`) |
 | WinBox | Connect to the **IP** `192.168.1.2`, not the MAC (see [gotchas](../gotchas.md#proxmox-storage-network)) |
 | SSH | `ssh admin@192.168.1.2` |
-| Admin password | TODO: store in Infisical (`infisical:/homelab/network/mikrotik-admin-password`) |
+| Admin login | `infisical:/homelab/network/MIKROTIK_ADMIN_USERNAME`, `infisical:/homelab/network/MIKROTIK_ADMIN_PASSWORD` |
 | Replaced | A defective TRENDnet TEG-3102WS |
 
 ## Where the config comes from
