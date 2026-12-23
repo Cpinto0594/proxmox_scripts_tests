@@ -6,6 +6,61 @@ Each entry: what changed, why, files touched, and follow-ups. Keep the detailed
 
 ---
 
+## 2026-12-23 — Daily Technitium backups with Backrest on `pi-1`
+
+**What:**
+
+- New stack `pi-1/docker/backrest/`: Backrest 1.15.1 behind the Pi's Traefik, with a hook script that
+  exports the Technitium config through its API before each backup. The script was tested against a
+  fake API (good token, bad token, server down); the owner deployed the stack and configured the
+  repositories and plans on the Pi.
+- Two restic repositories: microSD (14 daily) and NAS over NFS (14 daily, 8 weekly, 6 monthly). NFS
+  is mounted on demand at `/mnt/nas/restic-backups`.
+- Read-only ACL for `carlosp` on the export folder, tested in a container.
+- Settings, folders, retention, restore and troubleshooting: [Backrest](pi-1/backrest.md).
+
+**Why:** the Secondaries replicate mistakes, so they aren't a backup. NFS over SFTP because the NAS
+already serves it and UGOS restricts SSH. Running as a non-root NAS user was tried and dropped by the
+owner.
+
+**Files:** `pi-1/docker/backrest/` (`compose.yml`, `.env.sample`, `scripts/technitium-export.sh`),
+`docs-zensical/zensical.toml`, `docs-zensical/docs/pi-1/backrest.md` (new), `pi-1/README.md`,
+`platforms/nas.md`, `services/README.md`, `services/infisical-secrets.md`,
+`services/technitium-dns-lxc.md`, `gotchas.md`, `open-items.md`, `worklog.md`. Outside the repo: NFS
+share on the NAS, `/etc/fstab` on `pi-1`, Technitium API token and A record.
+
+**Follow-ups:**
+
+- [x] Both plans run, the Slack alert and a restore from the NAS work, and the NAS is on at 03:30
+  (confirmed by the owner).
+- [ ] Store the new secrets in Infisical and keep both repository passwords offline.
+- [x] Record the NFS export path (`/volume1/restic_backups`).
+
+---
+
+## 2026-12-21 — Databasus backup role documented
+
+**What:**
+
+- Reusable steps to create the read-only `databasus_backups` role, with Infisical as the example, in
+  [Databasus](services/databasus.md#add-a-backup-user-to-a-database). Documentation only: the role
+  hasn't been created and nothing was run on a server.
+- Located `init-db-script.sh` (`tenantos/registrardb/` and `tenantos/tenantsdb/`) and noted that it
+  grants no access to sequences, which can make `pg_dump` fail.
+
+**Why:** Infisical's database isn't listed among the Databasus backups, and future databases need the
+same role.
+
+**Files:** `docs-zensical/docs/services/databasus.md`, `services/infisical.md`,
+`services/infisical-secrets.md`, `open-items.md`, `worklog.md`.
+
+**Follow-ups:**
+
+- [ ] Create the role on `infisical-db`, add it to Databasus and test a restore.
+- [ ] Check the tenant-os backups and fix both `init-db-script.sh` copies.
+
+---
+
 ## 2026-12-21 — Homelab credentials loaded into Infisical
 
 **What:**

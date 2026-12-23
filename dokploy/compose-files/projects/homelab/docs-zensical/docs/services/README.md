@@ -33,6 +33,7 @@ Everything running on the Docker nodes, from `docker ps`, `docker inspect` and `
 | [Beszel (pi-1)](../pi-1/beszel.md) hub + agent | `pi-1` | Compose (plain Docker) · `~/docker/beszel` | 0.19.0 (agent `-alpine`) | `beszel-pi.home…` | `127.0.0.1:8091` (agent → hub) | `~/docker/beszel/{hub_data,agent_data,socket}` | Separate from the Swarm Beszel, works while the cluster is off. Own login. Agent on host network, `docker.sock` ro. Local only. Deployed 2026-12-20 |
 | [Dozzle (pi-1)](../pi-1/dozzle.md) | `pi-1` | Compose (plain Docker) · `~/docker/dozzle` | `latest` | `dozzle-pi.home…` | — | `~/docker/dozzle/data` (`users.yml`) | Log viewer for the Pi's containers. Own login (`simple`). Mounts `docker.sock` ro. Local only. Deployed 2026-12-20 |
 | [UpSnap](upsnap.md) | `pi-1` | Compose (plain Docker, host network) · `~/docker/upsnap` | 5 | `upsnap.home…` | `192.168.10.2:8090` (host network) | `~/docker/upsnap/data`, `~/docker/upsnap/ssh` | Wake-on-LAN and SSH shutdown for the Proxmox nodes. Routed by `pi-1`'s Traefik file provider. Local only. Added 2026-11-27, shutdown 2026-12-02, moved from `docker-dev-1` (Dokploy) 2026-12-19 |
+| [Backrest](../pi-1/backrest.md) | `pi-1` | Compose (plain Docker) · `~/docker/backrest` | 1.15.1 | `backrest.home…` | `127.0.0.1:9898` (SSH-tunnel fallback) | `~/docker/backrest/{config,data,cache}`, `/mnt/sdcard/backrest`, `/mnt/nas/restic-backups` | Daily encrypted backups of the Technitium config |
 
 ## tenant-os
 

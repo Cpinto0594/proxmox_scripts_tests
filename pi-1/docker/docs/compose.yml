@@ -1,0 +1,59 @@
+# Docs site (Zensical) on pi-1: static HTML behind the Pi's Traefik
+# Target: pi-1 (Raspberry Pi 5, 192.168.10.2), plain Docker Compose in ~/docker/docs/ (not Dokploy).
+# Moved off Dokploy (docker-dev-1) so the docs stay readable while the Proxmox cluster is down.
+#
+# The image is built on the Pi from a clone of the repo in ./repo. The clone comes from GitHub, not
+# Forgejo (Forgejo runs on the cluster). Updates are manual, there is no autodeploy:
+#   cd ~/docker/docs && git -C repo pull --ff-only && docker compose up -d --build
+# Local only, no tunnel route: the docs contain topology and internal IPs.
+#
+# First deploy on pi-1 (copy compose.yml and .env.sample into ~/docker/docs/ first):
+#   cd ~/docker/docs && cp .env.sample .env
+#   # read-only deploy key: add the .pub to the GitHub repo (Settings → Deploy keys, no write access)
+#   ssh-keygen -t ed25519 -N '' -C pi-1-docs -f ~/.ssh/docs_deploy
+#   git clone --filter=blob:none --sparse --branch main \
+#     -c core.sshCommand='ssh -i ~/.ssh/docs_deploy -o IdentitiesOnly=yes' \
+#     git@github.com:Cpinto0594/proxmox_scripts_tests.git repo
+#   git -C repo sparse-checkout set dokploy/compose-files/projects/homelab/docs-zensical
+#   docker compose up -d --build
+#   # Technitium A record ${LOCAL_DOMAIN} -> 192.168.10.2 (was 192.168.40.10)
+
+services:
+  docs:
+    build:
+      context: ./repo/dokploy/compose-files/projects/homelab/docs-zensical
+    image: homelab-docs:latest
+    pull_policy: never                    # local image only, never look on Docker Hub
+    container_name: docs
+    restart: unless-stopped
+
+    networks:
+      - proxy
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.docs-pi-local.rule=Host(`${LOCAL_DOMAIN}`)
+      - traefik.http.routers.docs-pi-local.entrypoints=websecure
+      - traefik.http.routers.docs-pi-local.tls.certresolver=cloudflare
+      - traefik.http.routers.docs-pi-local.service=docs-pi
+      - traefik.http.services.docs-pi.loadbalancer.server.port=8080
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      start_interval: 1s   # healthy in ~1 s: Traefik doesn't route to a container until it is
+
+    # Memory limits are ignored until cgroup_enable=memory is set on the Pi (see pi-1 docs → Docker).
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: "0.5"
+
+networks:
+  proxy:
+    external: true

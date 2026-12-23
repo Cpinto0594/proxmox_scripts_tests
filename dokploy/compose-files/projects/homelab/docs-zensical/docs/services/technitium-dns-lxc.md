@@ -326,7 +326,8 @@ To replace a Technitium LXC with a fresh one, keeping its config. For a **Second
 it's simpler to create a fresh container and *Join* it to the cluster (joining
 overwrites its config anyway), then remove the old one.
 
-1. Take a backup from the Primary (API token from the console →
+1. Take a backup from the Primary, or use the latest daily one from
+   [Backrest](../pi-1/backrest.md#restore) (API token from the console →
    Administration → Sessions → Create Token):
 
     ```bash

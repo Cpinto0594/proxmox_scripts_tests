@@ -1,0 +1,89 @@
+# Backrest on pi-1 — scheduled, encrypted backups (web UI for restic)
+# Target: pi-1 (Raspberry Pi 5, 192.168.10.2), plain Docker Compose in ~/docker/backrest/ (not Dokploy).
+#
+# Backs up the Technitium DNS config every day to two restic repositories:
+#   technitium-sd    /sdcard/repo        microSD, works while Proxmox and the NAS are off
+#   technitium-nas   /repos/nas/restic-backups   NAS over NFS, survives the Pi or its microSD dying
+# Both plans run scripts/technitium-export.sh first (hook on CONDITION_SNAPSHOT_START, ON_ERROR_FATAL).
+# Repositories, plans and hooks are created in the UI and stored in ./config/config.json, which holds
+# the repository passwords: keep it private, and keep the passwords offline too.
+#
+# Works while the Proxmox cluster is off, so it uses Backrest's own login, not authentik.
+# Local only (no tunnel route): whoever logs in can run commands in this container.
+#
+# Before the first deploy on pi-1:
+#   findmnt /mnt/sdcard                          # must be mounted
+#   systemctl is-active 'mnt-nas-restic\x2dbackups.automount' # NFS automount of the NAS share, from /etc/fstab
+#   sudo mkdir -p /mnt/sdcard/backrest && sudo chmod 700 /mnt/sdcard/backrest
+#   mkdir -p data config cache && chmod 700 config
+#   cp .env.sample .env && chmod 600 .env        # then set TECHNITIUM_TOKEN
+#   ss -ltnp | grep 9898                         # loopback port must be free
+#   Technitium A record: ${LOCAL_DOMAIN} -> 192.168.10.2 (pi-1's Traefik)
+#   docker compose up -d
+#   Open https://${LOCAL_DOMAIN} at once and create the login (the first visitor gets it).
+#
+# If Traefik is down, reach the UI through an SSH tunnel:
+#   ssh -L 9898:127.0.0.1:9898 carlosp@192.168.10.2   then open http://localhost:9898
+
+services:
+  backrest:
+    image: ghcr.io/garethgeorge/backrest:v1.15.1 # multi-arch, arm64 on the Pi; includes restic and curl
+    container_name: backrest
+    hostname: backrest-pi # recorded in every snapshot, keep it stable
+    restart: unless-stopped
+
+    environment:
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      XDG_CACHE_HOME: /cache
+      TZ: ${TZ} # plan schedules use this timezone
+      TECHNITIUM_URL: ${TECHNITIUM_URL}
+      TECHNITIUM_TOKEN: ${TECHNITIUM_TOKEN}
+
+    volumes:
+      - ./data:/data
+      - ./config:/config
+      - ./cache:/cache
+      - ./scripts:/scripts:ro
+      # Not created automatically: with the microSD missing, the container fails to start instead of
+      # filling the NVMe.
+      - type: bind
+        source: /mnt/sdcard/backrest
+        target: /sdcard
+        bind:
+          create_host_path: false
+      # The parent of the NFS mount. rslave lets the share appear here when the host mounts it on
+      # demand, so the container can start while the NAS is off.
+      - type: bind
+        source: /mnt/nas
+        target: /repos/nas
+        bind:
+          propagation: rslave
+          create_host_path: false
+
+    ports:
+      - "127.0.0.1:${BACKREST_LOOPBACK_PORT}:9898" # SSH-tunnel fallback only, not reachable from the LAN
+
+    networks:
+      - proxy
+
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.backrest-pi-local.rule=Host(`${LOCAL_DOMAIN}`)
+      - traefik.http.routers.backrest-pi-local.entrypoints=websecure
+      - traefik.http.routers.backrest-pi-local.tls.certresolver=cloudflare
+      - traefik.http.routers.backrest-pi-local.middlewares=secure-headers@file
+      - traefik.http.routers.backrest-pi-local.service=backrest-pi
+      - traefik.http.services.backrest-pi.loadbalancer.server.port=9898
+
+    # Memory limits are ignored until cgroup_enable=memory is set on the Pi (see pi-1 docs → Docker).
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+
+networks:
+  proxy:
+    external: true

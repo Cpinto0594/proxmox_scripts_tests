@@ -12,6 +12,7 @@ Two-bay NAS that gives the Proxmox cluster its NFS storage.
 | NIC / MAC | `eth0`, `6c:1f:f7:e2:e7:d6` (the only network port; NFS and Wake-on-LAN both use it) |
 | Switch port | MikroTik `ether5`, access VLAN 20. See the [switch port map](../inventory/hardware.md#switch-port-map) |
 | Role | Proxmox NFS storage: `images_nas` (no guest disks on it) and `backups_nas` (backups, ISOs, templates). See [Proxmox → Storage](proxmox.md#storage) |
+| Backups from `pi-1` | NFS share `/volume1/restic_backups` for [Backrest](../pi-1/backrest.md), exported to `192.168.10.2` only |
 | Tailscale | Not on the tailnet (VLAN 20 isn't advertised) |
 | SSH | On since 2026-12-20, port 22. Host key `ED25519 SHA256:F6HOWg3oHXR5XwkuWA7dq5Vg9lNe4yZwrCTbN4iqLwY`. Admin user `wol_user` |
 | Wake-on-LAN | On (UGOS setting). `ethtool eth0`: `Supports Wake-on: pumbg`, `Wake-on: g` |

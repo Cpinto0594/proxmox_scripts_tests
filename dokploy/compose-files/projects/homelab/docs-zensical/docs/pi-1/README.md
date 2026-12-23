@@ -10,8 +10,9 @@ shutdown and monitoring running while the Proxmox nodes are down.
     [Network](network.md). Technitium is installed and has been the cluster **Primary** since
     2026-12-18. Docker and [Traefik](traefik.md) run since 2026-12-18.
     [UpSnap](#upsnap) moved here from `docker-dev-1` on 2026-12-19. [Dockge](#dockge),
-    [Beszel](beszel.md), [Dozzle](dozzle.md) and [Tailscale](network.md#tailscale) run since 2026-12-20. NUT,
-    Uptime Kuma and the Technitium backups are deferred (2026-12-20). See [next steps](#next-steps).
+    [Beszel](beszel.md), [Dozzle](dozzle.md) and [Tailscale](network.md#tailscale) run since 2026-12-20. NUT
+    and Uptime Kuma are deferred (2026-12-20). [Backrest](backrest.md) backs up Technitium since
+    2026-12-23. See [next steps](#next-steps).
 
 | Page | What's in it |
 |---|---|
@@ -22,6 +23,7 @@ shutdown and monitoring running while the Proxmox nodes are down.
 | [Traefik](traefik.md) | The Pi's reverse proxy, certificates, label pattern |
 | [Beszel (pi-1)](beszel.md) | The Pi's own monitoring hub + agent |
 | [Dozzle (pi-1)](dozzle.md) | The Pi's own log viewer |
+| [Backrest](backrest.md) | Daily backups of the Technitium config to the microSD and the NAS |
 | [Dockge](../services/dockge.md) | Web UI for the Pi's compose stacks |
 | [UpSnap](../services/upsnap.md) | Wake-on-LAN and SSH shutdown for the Proxmox nodes and the NAS |
 
@@ -96,6 +98,7 @@ Edits made in the UI change only the Pi's copy: copy them back to `pi-1/docker/<
 4. ~~Install Tailscale and advertise the subnet routes.~~ Done 2026-12-20.
 5. Configure NUT against the UPS. Deferred 2026-12-20.
 6. Install Uptime Kuma with Slack alerts. Deferred 2026-12-20.
-7. Back up the Technitium configuration to `/mnt/sdcard` and to the NAS. Deferred 2026-12-20.
+7. ~~Back up the Technitium configuration to `/mnt/sdcard` and to the NAS.~~ [Backrest](backrest.md), done
+   2026-12-23, alert and restore tested.
 
 Tracked in [open items](../open-items.md).

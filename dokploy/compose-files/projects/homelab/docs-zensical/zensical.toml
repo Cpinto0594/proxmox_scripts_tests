@@ -30,6 +30,7 @@ nav = [
       { "Traefik" = "pi-1/traefik.md" },
       { "Beszel (pi-1)" = "pi-1/beszel.md" },
       { "Dozzle (pi-1)" = "pi-1/dozzle.md" },
+      { "Backrest (backups)" = "pi-1/backrest.md" },
       { "Dockge (stacks UI)" = "services/dockge.md" },
       { "UpSnap (Wake-on-LAN)" = "services/upsnap.md" },
     ] },

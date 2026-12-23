@@ -40,6 +40,9 @@ Hard-won lessons. Check here before debugging.
 
 ## Raspberry Pi
 
+- **systemd mount units turn `/` into `-` and a real hyphen into `\x2d`.** `/mnt/nas/restic-backups` is `mnt-nas-restic\x2dbackups.automount`. Quote it in the shell, and get the name with `systemd-escape -p --suffix=automount <path>`.
+- **A container needs `propagation: rslave` to see an NFS share mounted on demand.** Bind the parent folder (`/mnt/nas`), not the share, so the container also starts while the NAS is off. See [Backrest](pi-1/backrest.md).
+- **`mktemp` files ignore inherited ACLs.** Their `0600` mode sets the ACL mask to nothing. `chmod 640` the file to make the inherited access work.
 - **An NVMe HAT that isn't an official HAT+ needs `PCIE_PROBE=1` in the EEPROM config** (`sudo rpi-eeprom-config --edit`), or the Pi 5 won't find the drive to boot from. Seen with the GeeekPi P33 on [`pi-1`](pi-1/hardware.md#nvme-boot). Leave the link at the default PCIe Gen 2.
 - **Never power a Pi with a PoE HAT from USB-C and PoE at the same time.** Pick one.
 - **Editing a Pi's SD/NVMe from Windows with `wsl --mount` failed** because the USB card reader is reported as removable media. Fix network settings from a local console, a Linux machine, or reflash.

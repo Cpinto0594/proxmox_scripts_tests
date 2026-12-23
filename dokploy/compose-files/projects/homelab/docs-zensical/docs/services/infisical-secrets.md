@@ -114,7 +114,7 @@ App roles on the cluster (`authentik`, …) are listed under their app below.
 | OS login (sudo) | `pi-1` OS | `infisical:/homelab/pi-1/CARLOSP_USERNAME` | `infisical:/homelab/pi-1/CARLOSP_PASSWORD` | ✅ |
 | Cloudflare DNS API token (Pi's Traefik) | `~/docker/traefik/.env` (`CF_DNS_API_TOKEN`), `cloudflare` certresolver, see [Traefik](../pi-1/traefik.md) | — | `infisical:/homelab/traefik-pi/CF_DNS_API_TOKEN` | ✅ |
 | Technitium admin | Technitium cluster console (Primary on `pi-1`, also LXC 108 / 101); env `DNS_ADMIN_PASSWORD` / `ADMIN_PASSWORD` | `infisical:/homelab/technitium/ADMIN_USERNAME` | `infisical:/homelab/technitium/ADMIN_PASSWORD` | ✅ |
-| Technitium API token | Backup / update API calls (`TOKEN`), see [Technitium](technitium-dns-lxc.md) | — | `infisical:/homelab/technitium/TOKEN` | ☐ |
+| Technitium API token | Backup / update API calls (`TOKEN`), see [Technitium](technitium-dns-lxc.md); [Backrest](../pi-1/backrest.md) `.env` (`TECHNITIUM_TOKEN`) | — | `infisical:/homelab/technitium/TOKEN` | ☐ |
 | Technitium LXC `root` | LXC 108, LXC 101 (OS shell), env `ROOT_PASSWORD` | `infisical:/homelab/technitium/ROOT_USERNAME` | `infisical:/homelab/technitium/ROOT_PASSWORD` | ✅ |
 | keepalived VRRP password (max 8 chars) | DNS VIP on all three DNS nodes (`VRRP_PASS`), see [DNS VIP](technitium-dns-ha.md) | — | `infisical:/homelab/technitium/VRRP_PASS` | ☐ |
 | Dockge admin | `dockge.home.capilabs.dev` | `infisical:/homelab/dockge-pi/ADMIN_USERNAME` | `infisical:/homelab/dockge-pi/ADMIN_PASSWORD` | ✅ |
@@ -122,6 +122,10 @@ App roles on the cluster (`authentik`, …) are listed under their app below.
 | Beszel (pi-1) agent token | `~/docker/beszel/.env` (`TOKEN`) | — | `infisical:/homelab/beszel-pi/PI_AGENT_TOKEN` | ✅ |
 | Dozzle (pi-1) admin | `~/docker/dozzle/data/users.yml` | `infisical:/homelab/dozzle-pi/ADMIN_USERNAME` | `infisical:/homelab/dozzle-pi/ADMIN_PASSWORD` | ✅ |
 | UpSnap admin | `upsnap.home.capilabs.dev` | `infisical:/homelab/upsnap/ADMIN_USERNAME` | `infisical:/homelab/upsnap/ADMIN_PASSWORD` | ✅ |
+| Backrest admin | `backrest.home.capilabs.dev` | `infisical:/homelab/backrest/ADMIN_USERNAME` | `infisical:/homelab/backrest/ADMIN_PASSWORD` | ☐ |
+| Backrest microSD repository | [Backrest](../pi-1/backrest.md) repo `sdcard` | — | `infisical:/homelab/backrest/SDCARD_REPO_PASSWORD` + offline | ☐ |
+| Backrest NAS repository | [Backrest](../pi-1/backrest.md) repo `nas` | — | `infisical:/homelab/backrest/NAS_REPO_PASSWORD` + offline | ☐ |
+| Backrest Slack webhook | Failure alerts on both repos | — | `infisical:/homelab/backrest/SLACK_WEBHOOK_URL` | ☐ |
 
 If the LXCs got different root passwords, store one per container (`ROOT_PASSWORD_108`,
 `ROOT_PASSWORD_101`). The Beszel agent `KEY` is the hub's **public** key, not a secret.
@@ -180,6 +184,7 @@ the one to use. TODO: check the two values match, then delete `/Authentic`.
 | [Portainer](portainer.md) | Admin (root on `docker-dev-1` via `docker.sock`) | `infisical:/homelab/portainer/ADMIN_USERNAME` | `infisical:/homelab/portainer/ADMIN_PASSWORD` | ✅ |
 | [Databasus](databasus.md) | Admin | `infisical:/homelab/databasus/ADMIN_USERNAME` | `infisical:/homelab/databasus/ADMIN_PASSWORD` | ✅ |
 | [Databasus](databasus.md) | Backup encryption key / storage credentials | — | `infisical:/homelab/databasus/<KEY>` (TODO: check what Databasus is configured with) | ☐ |
+| [Infisical](infisical.md) | Databasus backup role on Infisical's Postgres | — (`databasus_backups`) | `infisical:/homelab/infisical/DATABASUS_BACKUP_PASSWORD` | ☐ |
 | [Termix](termix.md) | Admin (gives SSH to the servers) | `infisical:/homelab/termix/ADMIN_USERNAME` | `infisical:/homelab/termix/ADMIN_PASSWORD` | ✅ |
 | [Termix](termix.md) | SSH keys/passwords saved in Termix's hosts | `infisical:/homelab/termix/<HOST>_SSH_USERNAME` | `infisical:/homelab/termix/<HOST>_SSH_KEY` (TODO: list them) | ☐ |
 

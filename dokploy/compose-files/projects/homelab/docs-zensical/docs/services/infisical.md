@@ -31,3 +31,11 @@ TODO: `ENCRYPTION_KEY` and `AUTH_SECRET` can't be stored in Infisical itself. Re
 offline copy is kept.
 
 TODO: document how apps pull their secrets from Infisical (env injection vs. CLI vs. Dokploy env).
+
+## Backups
+
+Back up the `infisical` database with [Databasus](databasus.md#example-infisical). The secrets in the
+dump are encrypted: **without `ENCRYPTION_KEY` a backup can't be decrypted**, so keep the key offline
+and apart from the dumps. Restore to the same Infisical version the dump came from.
+
+TODO: create the backup role, add the database to Databasus and test a restore.
